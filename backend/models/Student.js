@@ -28,11 +28,6 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING,
       allowNull: true,
     },
-    parentId: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
-      comment: 'FK to User with role=parent',
-    },
   }, {
     sequelize,
     modelName: 'Student',

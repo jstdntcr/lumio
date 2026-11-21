@@ -21,8 +21,6 @@ User.hasOne(Student,     { foreignKey: 'userId', as: 'studentProfile' });
 Student.belongsTo(User,  { foreignKey: 'userId', as: 'user'           });
 
 // Subject → Tutor / Lesson / Material
-Subject.hasMany(Tutor,    { foreignKey: 'subjectId', as: 'tutors'    });
-Tutor.belongsTo(Subject,  { foreignKey: 'subjectId', as: 'subject'   });
 Subject.hasMany(Lesson,   { foreignKey: 'subjectId', as: 'lessons'   });
 Lesson.belongsTo(Subject, { foreignKey: 'subjectId', as: 'subject'   });
 Subject.hasMany(Material, { foreignKey: 'subjectId', as: 'materials' });
@@ -36,21 +34,33 @@ Booking.belongsTo(Tutor, { foreignKey: 'tutorId', as: 'tutor'     });
 Tutor.hasMany(Material,  { foreignKey: 'tutorId', as: 'materials' });
 Material.belongsTo(Tutor, { foreignKey: 'tutorId', as: 'tutor'    });
 
-// Student → Lesson / Booking
-Student.hasMany(Lesson,    { foreignKey: 'studentId', as: 'lessons'  });
-Lesson.belongsTo(Student,  { foreignKey: 'studentId', as: 'student'  });
+// Student → Booking
 Student.hasMany(Booking,   { foreignKey: 'studentId', as: 'bookings' });
 Booking.belongsTo(Student, { foreignKey: 'studentId', as: 'student'  });
 
 Subject.hasMany(Booking, { foreignKey: 'subjectId', as: 'bookings' });
 Booking.belongsTo(Subject, { foreignKey: 'subjectId', as: 'subject' });
-User.hasMany(Student, { foreignKey: 'parentId', as: 'children' });
-Student.belongsTo(User, { foreignKey: 'parentId', as: 'parent' });
 Booking.belongsTo(Lesson, { foreignKey: 'lessonId', as: 'lesson' });
 
-// Lesson → Material
-Lesson.hasMany(Material,   { foreignKey: 'lessonId', as: 'materials' });
-Material.belongsTo(Lesson, { foreignKey: 'lessonId', as: 'lesson'    });
+// Many-to-many links
+
+const LessonStudents = sequelize.define('LessonStudents', { lessonId: { type: DataTypes.INTEGER, primaryKey: true }, studentId: { type: DataTypes.INTEGER, primaryKey: true } }, { timestamps: false, freezeTableName: true });
+Lesson.belongsToMany(Student, { through: LessonStudents, foreignKey: 'lessonId', otherKey: 'studentId', as: 'students' });
+Student.belongsToMany(Lesson, { through: LessonStudents, foreignKey: 'studentId', otherKey: 'lessonId', as: 'lessons' });
+
+const TutorSubjects = sequelize.define('TutorSubjects', { tutorId: { type: DataTypes.INTEGER, primaryKey: true }, subjectId: { type: DataTypes.INTEGER, primaryKey: true } }, { timestamps: false, freezeTableName: true });
+Tutor.belongsToMany(Subject, { through: TutorSubjects, foreignKey: 'tutorId', otherKey: 'subjectId', as: 'subjects' });
+Subject.belongsToMany(Tutor, { through: TutorSubjects, foreignKey: 'subjectId', otherKey: 'tutorId', as: 'tutors' });
+
+const LessonMaterials = sequelize.define('LessonMaterials', { materialId: { type: DataTypes.INTEGER, primaryKey: true }, lessonId: { type: DataTypes.INTEGER, primaryKey: true } }, { timestamps: false, freezeTableName: true });
+Material.belongsToMany(Lesson, { through: LessonMaterials, foreignKey: 'materialId', otherKey: 'lessonId', as: 'lessons' });
+Lesson.belongsToMany(Material, { through: LessonMaterials, foreignKey: 'lessonId', otherKey: 'materialId', as: 'materials' });
+
+const StudentParents = sequelize.define('StudentParents', { studentId: { type: DataTypes.INTEGER, primaryKey: true }, parentId: { type: DataTypes.INTEGER, primaryKey: true } }, { timestamps: false, freezeTableName: true });
+Student.belongsToMany(User, { through: StudentParents, foreignKey: 'studentId', otherKey: 'parentId', as: 'parents' });
+User.belongsToMany(Student, { through: StudentParents, foreignKey: 'parentId', otherKey: 'studentId', as: 'children' });
+
+Lesson.hasMany(Booking, { foreignKey: 'lessonId', as: 'bookings' });
 
 module.exports = {
   sequelize, Sequelize,

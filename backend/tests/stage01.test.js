@@ -21,6 +21,9 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
   const created = [];
   try {
     await call('/health');
+    assert.equal((await call('/api/lessons/1')).students[0].id, 1);
+    assert.equal((await call('/api/tutors/1')).subjects[0].id, 1);
+    assert.equal((await call('/api/materials/1')).lessons[0].id, 1);
     for (const resource of ['subjects','tutors','students','lessons','bookings','materials']) await call(`/api/${resource}`);
     const page = await call('/api/tutors?limit=999&offset=0');
     assert.equal(page.limit, 50);
@@ -62,6 +65,54 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
     created.push(['materials',material.id]);
     await call(`/api/materials/${material.id}`, 'PUT', { title: 'Updated' });
     assert.equal((await call(`/api/materials?lessonId=${lessonId}`)).length, 1);
+    // Many-to-many relationships and group enrollment.
+    const secondUser = await db.User.create({ email: `second-${Date.now()}@example.com`, role: 'student' });
+    const secondParent = await db.User.create({ email: `parent2-${Date.now()}@example.com`, role: 'parent' });
+    users.push(secondUser, secondParent);
+    const secondStudent = await call('/api/students', 'POST', { name: 'Second Student', userId: secondUser.id, parentIds: [users[2].id, secondParent.id] }, 201);
+    created.push(['students', secondStudent.id]);
+    assert.equal(secondStudent.parents.length, 2);
+    await call(`/api/students/${secondStudent.id}`, 'PUT', { parentIds: [users[0].id] }, 400);
+    assert.equal((await call(`/api/students/${secondStudent.id}`)).parents.length, 2);
+    await call(`/api/students/${secondStudent.id}`, 'PUT', { parentIds: [secondParent.id] });
+    const otherSubject = await call('/api/subjects', 'POST', { name: `Other ${Date.now()}` }, 201);
+    created.push(['subjects', otherSubject.id]);
+    const changedTutor = await call(`/api/tutors/${tutor.id}`, 'PUT', { subjectIds: [subject.id, otherSubject.id] });
+    assert.equal(changedTutor.subjects.length, 2);
+    const tutorFilter = await call(`/api/tutors?subjectId=${otherSubject.id}&limit=1`);
+    assert.equal(tutorFilter.total, 1);
+    assert.equal(tutorFilter.items[0].subjects.length, 2);
+    const groupData = { tutorId: tutor.id, studentIds: [student.id, secondStudent.id], subjectId: subject.id, topic: 'Group', scheduledAt: new Date().toISOString() };
+    for (const studentIds of [[], [student.id, student.id], [true], [999999]]) {
+      await call('/api/lessons', 'POST', { ...groupData, studentIds }, 400);
+    }
+    assert.equal(await db.Lesson.count({ where: { tutorId: tutor.id } }), 1, 'Invalid group creates no partial lesson');
+    const group = await call('/api/lessons', 'POST', groupData, 201);
+    created.push(['lessons', group.id]);
+    assert.equal(group.students.length, 2);
+    const filteredGroup = await call(`/api/lessons?studentId=${secondStudent.id}&limit=1`);
+    assert.equal(filteredGroup.total, 1);
+    assert.equal(filteredGroup.items[0].students.length, 2, 'Filtering retains all participants');
+    await call(`/api/lessons/${group.id}`, 'PUT', { studentIds: [] }, 400);
+    await call(`/api/lessons/${group.id}`, 'PUT', { topic: 'Should roll back', studentIds: [999999] }, 400);
+    assert.equal((await call(`/api/lessons/${group.id}`)).topic, 'Group');
+    await call(`/api/lessons/${group.id}`, 'PUT', { studentIds: [student.id] });
+    const extraBooking = await call('/api/bookings', 'POST', { ...payload, studentId: secondStudent.id }, 201);
+    created.push(['bookings', extraBooking.id]);
+    await call(`/api/bookings/${extraBooking.id}/status`, 'PATCH', { status: 'accepted', lessonId: group.id });
+    const anotherBooking = await call('/api/bookings', 'POST', payload, 201);
+    created.push(['bookings', anotherBooking.id]);
+    await call(`/api/bookings/${anotherBooking.id}/status`, 'PATCH', { status: 'accepted', lessonId: group.id });
+    assert.equal((await call(`/api/lessons/${group.id}`)).students.length, 2);
+    const shared = await call('/api/materials', 'POST', { title: 'Shared', fileUrl: 'https://example.com/shared.pdf', lessonIds: [group.id, lessonId], tutorId: tutor.id }, 201);
+    created.push(['materials', shared.id]);
+    assert.equal(shared.lessons.length, 2);
+    assert.equal((await call(`/api/materials?lessonId=${group.id}`))[0].lessons.length, 2);
+    await call(`/api/materials/${shared.id}`, 'PUT', { lessonIds: [group.id] });
+    assert.equal((await call(`/api/materials/${shared.id}`)).lessons.length, 1);
+    await call(`/api/materials/${shared.id}`, 'PUT', { lessonIds: [999999] }, 400);
+    assert.equal((await call(`/api/materials/${shared.id}`)).lessons[0].id, group.id);
+
     for (const [resource,id] of [...created].reverse()) {
       await call(`/api/${resource}/${id}`);
       await call(`/api/${resource}/${id}`, 'DELETE', undefined, 204);

@@ -58,10 +58,6 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: true,
     },
-    subjectId: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
-    },
   }, {
     sequelize,
     modelName: 'Tutor',

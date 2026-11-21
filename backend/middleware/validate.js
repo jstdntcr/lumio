@@ -17,6 +17,7 @@ module.exports = (req, res, next) => {
   if (['POST','PUT','PATCH'].includes(req.method)) {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return fail('body');
     for (const [k,v] of Object.entries(req.body)) {
+      if (['studentIds','subjectIds','lessonIds','parentIds'].includes(k) && (!Array.isArray(v) || v.some(id => !int(id) || +id < 1) || new Set(v.map(Number)).size !== v.length)) return fail(k);
       if (['userId','tutorId','studentId','subjectId','lessonId','parentId'].includes(k) && v !== null && (!int(v) || +v < 1)) return fail(k);
       if (['name','title','topic','fileUrl'].includes(k) && (typeof v !== 'string' || !v.trim())) return fail(k);
       if (['scheduledAt','requestedAt'].includes(k) && !date(v)) return fail(k);

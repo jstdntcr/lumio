@@ -5,12 +5,20 @@ const bcrypt = require('bcrypt');
 module.exports = {
   async up(queryInterface) {
     return queryInterface.sequelize.transaction(async transaction => {
+      const insert = async (table, rows, options) => {
+        const relation = { Lessons: ['studentId','LessonStudents','lessonId'], Tutors: ['subjectId','TutorSubjects','tutorId'], Materials: ['lessonId','LessonMaterials','materialId'], Students: ['parentId','StudentParents','studentId'] }[table];
+        if (!relation) return queryInterface.bulkInsert(table, rows, options);
+        const [field, join, owner] = relation;
+        await queryInterface.bulkInsert(table, rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== field))), options);
+        const links = rows.filter(row => row[field] != null).map(row => ({ [owner]: row.id, [field]: row[field] }));
+        if (links.length) await queryInterface.bulkInsert(join, links, options);
+      };
       const now = new Date();
 
       // ── Users ──────────────────────────────────────────────────────────────
       const hash = await bcrypt.hash('password123', 10);
 
-      await queryInterface.bulkInsert('Users', [
+      await insert('Users', [
         { id:  1, email: 'admin@lumio.app',      passwordHash: hash, role: 'admin',   locale: 'ru', currency: 'BYN', createdAt: now, updatedAt: now },
         // tutors
         { id:  2, email: 'a.petrova@lumio.app',  passwordHash: hash, role: 'tutor',   locale: 'ru', currency: 'BYN', createdAt: now, updatedAt: now },
@@ -30,7 +38,7 @@ module.exports = {
       ], { transaction });
 
       // ── Subjects ───────────────────────────────────────────────────────────
-      await queryInterface.bulkInsert('Subjects', [
+      await insert('Subjects', [
         { id: 1, name: 'Математика',    iconName: 'calculator',    description: 'Алгебра, геометрия, анализ', createdAt: now, updatedAt: now },
         { id: 2, name: 'Физика',        iconName: 'atom',          description: 'Механика, термодинамика, оптика', createdAt: now, updatedAt: now },
         { id: 3, name: 'Химия',         iconName: 'flask-conical', description: 'Органическая и неорганическая химия', createdAt: now, updatedAt: now },
@@ -42,7 +50,7 @@ module.exports = {
       ], { transaction });
 
       // ── Tutors ─────────────────────────────────────────────────────────────
-      await queryInterface.bulkInsert('Tutors', [
+      await insert('Tutors', [
         { id: 1, userId:  2, subjectId: 1, name: 'Анна Петрова',    bio: 'Опытный репетитор по математике. Помогаю подготовиться к ЦТ и олимпиадам. 10 лет практики.',                          hourlyRate: 30, city: 'Минск',   experienceYears: 10, rating: 4.9, reviewCount: 42, phone: '+375291234567', isActive: true, photoUrl: null, createdAt: now, updatedAt: now },
         { id: 2, userId:  3, subjectId: 2, name: 'Дмитрий Волков',  bio: 'Физик-теоретик, доцент БГТУ. Объясняю сложное простым языком. Работаю с учениками 8–11 классов.',                     hourlyRate: 35, city: 'Минск',   experienceYears: 8,  rating: 4.8, reviewCount: 28, phone: '+375297654321', isActive: true, photoUrl: null, createdAt: now, updatedAt: now },
         { id: 3, userId:  4, subjectId: 5, name: 'Елена Сорокина',  bio: 'Native-like English speaker. Жила в Лондоне 5 лет. Готовлю к IELTS, FCE, бизнес-английскому.',                       hourlyRate: 40, city: 'Гродно',  experienceYears: 7,  rating: 4.7, reviewCount: 35, phone: '+375291112233', isActive: true, photoUrl: null, createdAt: now, updatedAt: now },
@@ -54,7 +62,7 @@ module.exports = {
       ], { transaction });
 
       // ── Students ───────────────────────────────────────────────────────────
-      await queryInterface.bulkInsert('Students', [
+      await insert('Students', [
         { id: 1, userId: 10, name: 'Максим Козлов',   grade: 11, phone: '+375291000001', goal: 'Поступить в БГУИР на факультет ИКТ', createdAt: now, updatedAt: now },
         { id: 2, userId: 11, name: 'София Белова',    grade: 10, phone: '+375292000002', goal: 'Улучшить оценку по математике',      createdAt: now, updatedAt: now },
         { id: 3, userId: 12, name: 'Артём Жуков',     grade: null, phone: '+375293000003', goal: 'Научиться программировать на Python', createdAt: now, updatedAt: now },
@@ -70,7 +78,7 @@ module.exports = {
         return dt;
       };
 
-      await queryInterface.bulkInsert('Lessons', [
+      await insert('Lessons', [
         // past — done
         { id:  1, tutorId: 1, studentId: 1, subjectId: 1, topic: 'Производные и правила дифференцирования',  scheduledAt: d(-14), durationMinutes: 60, status: 'done',      meetingLink: 'https://meet.lumio.app/room/1',  notes: null, createdAt: now, updatedAt: now },
         { id:  2, tutorId: 1, studentId: 2, subjectId: 1, topic: 'Решение систем линейных уравнений',         scheduledAt: d(-10), durationMinutes: 60, status: 'done',      meetingLink: 'https://meet.lumio.app/room/2',  notes: null, createdAt: now, updatedAt: now },
@@ -88,7 +96,7 @@ module.exports = {
       ], { transaction });
 
       // ── Bookings ───────────────────────────────────────────────────────────
-      await queryInterface.bulkInsert('Bookings', [
+      await insert('Bookings', [
         { id: 1, tutorId: 5, studentId: 1, subjectId: 3, requestedAt: d(-2), status: 'pending',  message: 'Хочу подготовиться к ЦТ по химии. Начальный уровень.',   createdAt: now, updatedAt: now },
         { id: 2, tutorId: 6, studentId: 2, subjectId: 1, requestedAt: d(-3), status: 'accepted', message: 'Нужна помощь с геометрией, совсем не понимаю.',           createdAt: now, updatedAt: now },
         { id: 3, tutorId: 8, studentId: 4, subjectId: 7, requestedAt: d(-1), status: 'pending',  message: 'Готовлюсь к экзамену по истории Беларуси.',               createdAt: now, updatedAt: now },
@@ -97,7 +105,7 @@ module.exports = {
       ], { transaction });
 
       // ── Materials ──────────────────────────────────────────────────────────
-      await queryInterface.bulkInsert('Materials', [
+      await insert('Materials', [
         { id: 1, tutorId: 1, subjectId: 1, lessonId: 1, title: 'Правила дифференцирования — шпаргалка',   description: 'Все основные формулы на одном листе', type: 'file', fileUrl: '/uploads/demo/diff-rules.pdf',    fileName: 'diff-rules.pdf',    mimeType: 'application/pdf', fileSize: 102400, createdAt: now, updatedAt: now },
         { id: 2, tutorId: 1, subjectId: 1, lessonId: 1, title: 'Задачи на производные — домашнее задание', description: null,                                   type: 'file', fileUrl: '/uploads/demo/hw-derivatives.pdf', fileName: 'hw-derivatives.pdf', mimeType: 'application/pdf', fileSize: 86400,  createdAt: now, updatedAt: now },
         { id: 3, tutorId: 4, subjectId: 8, lessonId: 3, title: 'Python: конспект занятия №1',              description: 'Типы данных, функции, циклы',         type: 'file', fileUrl: '/uploads/demo/python-notes-1.pdf', fileName: 'python-notes-1.pdf', mimeType: 'application/pdf', fileSize: 204800, createdAt: now, updatedAt: now },

@@ -9,10 +9,6 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false,
     },
-    studentId: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-    },
     subjectId: {
       type: DataTypes.INTEGER,
       allowNull: true,

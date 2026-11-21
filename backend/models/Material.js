@@ -45,10 +45,6 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: true,
     },
-    lessonId: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
-    },
   }, {
     sequelize,
     modelName: 'Material',

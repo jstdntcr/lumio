@@ -63,14 +63,24 @@ exports.updateStatus = async (req, res, next) => {
       if (booking.status !== status && booking.status !== 'pending') {
         throw Object.assign(new Error('A resolved booking cannot change status'), { status: 409 });
       }
-      if (status === 'accepted' && !booking.lessonId) {
-        const { topic, scheduledAt = booking.requestedAt, durationMinutes = 60 } = req.body;
-        if (typeof topic !== 'string' || !topic.trim() || !scheduledAt) {
-          throw Object.assign(new Error('topic and scheduledAt are required to accept a booking'), { status: 400 });
+      if (status === 'accepted' && (booking.status === 'pending' || !booking.lessonId)) {
+        if (req.body.lessonId) {
+          const lesson = await Lesson.findByPk(req.body.lessonId, { transaction, lock: transaction.LOCK.UPDATE });
+          if (!lesson || lesson.tutorId !== booking.tutorId || lesson.subjectId !== booking.subjectId || lesson.status !== 'planned') {
+            throw Object.assign(new Error('Lesson must be planned and match the booking tutor and subject'), { status: 400 });
+          }
+          await lesson.addStudent(booking.studentId, { transaction });
+          booking.lessonId = lesson.id;
+        } else {
+          const { topic, scheduledAt = booking.requestedAt, durationMinutes = 60 } = req.body;
+          if (typeof topic !== 'string' || !topic.trim() || !scheduledAt) {
+            throw Object.assign(new Error('topic and scheduledAt are required to accept a booking'), { status: 400 });
+          }
+          const lesson = await Lesson.create({ tutorId: booking.tutorId,
+            subjectId: booking.subjectId, topic: topic.trim(), scheduledAt, durationMinutes }, { transaction });
+          await lesson.addStudent(booking.studentId, { transaction });
+          booking.lessonId = lesson.id;
         }
-        const lesson = await Lesson.create({ tutorId: booking.tutorId, studentId: booking.studentId,
-          subjectId: booking.subjectId, topic: topic.trim(), scheduledAt, durationMinutes }, { transaction });
-        booking.lessonId = lesson.id;
       }
       await booking.update({ status, lessonId: booking.lessonId }, { transaction });
       return { id: booking.id, status: booking.status, lessonId: booking.lessonId };

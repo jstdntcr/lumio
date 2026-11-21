@@ -1,7 +1,9 @@
 'use strict';
-const { Student, User } = require('../models');
+const { Student, User, sequelize } = require('../models');
+const { ids } = require('./relations');
 
 const STUDENT_INCLUDE = [
+  { model: User, as: 'parents', attributes: ['id', 'email'], through: { attributes: [] } },
   { model: User, as: 'user', attributes: ['id', 'email', 'avatarUrl'] },
 ];
 
@@ -22,11 +24,19 @@ exports.getOne = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const { name, grade, phone, goal, userId, parentId } = req.body;
+    const relationIds = ids(req.body, 'parentIds', 'parentId', false);
+    const { name, grade, phone, goal, userId } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
     if (!userId)       return res.status(400).json({ error: 'userId is required' });
 
-    const student = await Student.create({ name: name.trim(), grade, phone, goal, userId, parentId });
+    const student = await sequelize.transaction(async transaction => {
+      const record = await Student.create({ name: name.trim(), grade, phone, goal, userId }, { transaction });
+      if (relationIds !== undefined) {
+        if (await User.count({ where: { id: relationIds, role: 'parent' }, transaction }) !== relationIds.length) throw Object.assign(new Error('All parentIds must reference parents'), { status: 400 });
+        await record.setParents(relationIds, { transaction });
+      }
+      return record;
+    });
     const result = await Student.findByPk(student.id, { include: STUDENT_INCLUDE });
     res.status(201).json(result);
   } catch (err) { next(err); }
@@ -34,12 +44,20 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
   try {
+    const relationIds = ids(req.body, 'parentIds', 'parentId');
     const student = await Student.findByPk(req.params.id);
     if (!student) return res.status(404).json({ error: 'Student not found' });
 
-    const allowed = ['name', 'grade', 'phone', 'goal', 'parentId'];
+    const allowed = ['name', 'grade', 'phone', 'goal'];
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
-    await student.update(updates);
+    await sequelize.transaction(async transaction => {
+      await student.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      await student.update(updates, { transaction });
+      if (relationIds !== undefined) {
+        if (await User.count({ where: { id: relationIds, role: 'parent' }, transaction }) !== relationIds.length) throw Object.assign(new Error('All parentIds must reference parents'), { status: 400 });
+        await student.setParents(relationIds, { transaction });
+      }
+    });
 
     const result = await Student.findByPk(student.id, { include: STUDENT_INCLUDE });
     res.json(result);

@@ -1,9 +1,10 @@
 'use strict';
 const { Op } = require('sequelize');
-const { Tutor, Subject, User } = require('../models');
+const { Tutor, Subject, User, sequelize } = require('../models');
+const { ids } = require('./relations');
 
 const TUTOR_INCLUDE = [
-  { model: Subject, as: 'subject', attributes: ['id', 'name', 'iconName'] },
+  { model: Subject, as: 'subjects', through: { attributes: [] }, attributes: ['id', 'name', 'iconName'] },
   { model: User,    as: 'user',    attributes: ['id', 'email', 'avatarUrl'] },
 ];
 
@@ -18,7 +19,7 @@ exports.getAll = async (req, res, next) => {
     const where = { isActive: true };
     if (city)      where.city   = { [Op.iLike]: `%${city}%` };
     if (minRating) where.rating = { [Op.gte]: parseFloat(minRating) };
-    if (subjectId) where.subjectId = parseInt(subjectId);
+    if (subjectId) where.id = { [require('sequelize').Op.in]: (await sequelize.models.TutorSubjects.findAll({ where: { subjectId: Number(subjectId) }, attributes: ['tutorId'] })).map(row => row.tutorId) };
     if (search)    where.name   = { [Op.iLike]: `%${search}%` };
 
     const ALLOWED_SORT = ['rating', 'hourlyRate', 'experienceYears', 'reviewCount'];
@@ -48,11 +49,16 @@ exports.getOne = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const { name, bio, hourlyRate, city, experienceYears, photoUrl, phone, subjectId, userId } = req.body;
+    const relationIds = ids(req.body, 'subjectIds', 'subjectId', false);
+    const { name, bio, hourlyRate, city, experienceYears, photoUrl, phone, userId } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
     if (!userId)       return res.status(400).json({ error: 'userId is required' });
 
-    const tutor = await Tutor.create({ name: name.trim(), bio, hourlyRate, city, experienceYears, photoUrl, phone, subjectId, userId });
+    const tutor = await sequelize.transaction(async transaction => {
+      const record = await Tutor.create({ name: name.trim(), bio, hourlyRate, city, experienceYears, photoUrl, phone, userId }, { transaction });
+      if (relationIds !== undefined) await record.setSubjects(relationIds, { transaction });
+      return record;
+    });
     const result = await Tutor.findByPk(tutor.id, { include: TUTOR_INCLUDE });
     res.status(201).json(result);
   } catch (err) { next(err); }
@@ -60,12 +66,17 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
   try {
+    const relationIds = ids(req.body, 'subjectIds', 'subjectId');
     const tutor = await Tutor.findByPk(req.params.id);
     if (!tutor) return res.status(404).json({ error: 'Tutor not found' });
 
-    const allowed = ['name','bio','hourlyRate','city','experienceYears','photoUrl','phone','subjectId','isActive'];
+    const allowed = ['name','bio','hourlyRate','city','experienceYears','photoUrl','phone','isActive'];
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
-    await tutor.update(updates);
+    await sequelize.transaction(async transaction => {
+      await tutor.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      await tutor.update(updates, { transaction });
+      if (relationIds !== undefined) await tutor.setSubjects(relationIds, { transaction });
+    });
 
     const result = await Tutor.findByPk(tutor.id, { include: TUTOR_INCLUDE });
     res.json(result);
