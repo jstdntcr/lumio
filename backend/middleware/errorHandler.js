@@ -12,6 +12,10 @@ function errorHandler(err, _req, res, _next) {
     });
   }
 
+  if (err.code === 11000) return res.status(409).json({ error: 'Review already exists for this student and tutor' });
+  if (['ValidationError', 'CastError'].includes(err.name)) return res.status(400).json({ error: 'Invalid document data' });
+  if (['MongoNetworkError', 'MongoServerSelectionError', 'MongoNotConnectedError', 'MongoTopologyClosedError'].includes(err.name)) return res.status(503).json({ error: 'Document storage unavailable' });
+
   if (err.name === 'SequelizeForeignKeyConstraintError') return res.status(400).json({ error: 'Referenced record does not exist or is still in use' });
 
   if (status >= 500 && process.env.NODE_ENV !== 'production') {

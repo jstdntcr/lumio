@@ -1,20 +1,36 @@
 require('dotenv').config();
 const app = require('./app');
 const db = require('./models');
-const PORT = process.env.PORT || 5000;
-
+const mongo = require('./config/mongo');
+let server;
+let stopping = false;
+async function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  const timeout = setTimeout(() => process.exit(1), 10000);
+  timeout.unref();
+  try {
+    if (server) await new Promise(resolve => server.close(resolve));
+    await Promise.all([mongo.close(), db.sequelize.close()]);
+    process.exitCode = code;
+  } catch { process.exitCode = 1; }
+  finally { clearTimeout(timeout); }
+}
 async function start() {
   try {
     require('./config/auth')();
     await db.sequelize.authenticate();
-    console.log('✓ PostgreSQL connected');
-    app.listen(PORT, () =>
-      console.log(`✓ Server running → http://localhost:${PORT}`)
-    );
-  } catch (err) {
-    console.error('✗ Startup error:', err.message);
-    process.exit(1);
+    await mongo.connect();
+    await require('./services/reviews').syncAll();
+    if (stopping) return;
+    server = app.listen(process.env.PORT || 5000, () => console.log('Lumio server started; PostgreSQL and MongoDB connected'));
+    server.on('error', () => { console.error('HTTP server failed'); void stop(1); });
+  } catch (e) {
+    // Connection errors can contain credentials; do not print raw driver errors.
+    console.error('Startup failed: check auth settings, database URLs, migrations and database availability');
+    await stop(1);
   }
 }
-
+process.on('SIGINT', () => void stop());
+process.on('SIGTERM', () => void stop());
 start();

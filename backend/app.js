@@ -28,8 +28,19 @@ app.get('/health', (_req, res) =>
   res.json({ status: 'ok', timestamp: new Date().toISOString() })
 );
 
+app.get('/ready', async (_req, res) => {
+  try {
+    const mongo = require('./config/mongo');
+    if (mongo.connection.readyState !== 1) return res.status(503).json({ status: 'unavailable' });
+    await Promise.all([require('./models').sequelize.authenticate(), mongo.connection.db.admin().ping()]);
+    res.json({ status: 'ready' });
+  } catch { res.status(503).json({ status: 'unavailable' }); }
+});
+
 app.use('/api/auth', require('./routes/authRoutes'));
 app.patch('/api/profile', require('./middleware/auth').authenticate, require('./services/cookies').origin, require('./controllers/authController').profile);
+
+app.use('/api', require('./routes/documentRoutes'));
 
 app.use('/api', require('./middleware/validate'));
 app.use('/api', require('./middleware/access').authorize);
