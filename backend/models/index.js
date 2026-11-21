@@ -42,6 +42,12 @@ Lesson.belongsTo(Student,  { foreignKey: 'studentId', as: 'student'  });
 Student.hasMany(Booking,   { foreignKey: 'studentId', as: 'bookings' });
 Booking.belongsTo(Student, { foreignKey: 'studentId', as: 'student'  });
 
+Subject.hasMany(Booking, { foreignKey: 'subjectId', as: 'bookings' });
+Booking.belongsTo(Subject, { foreignKey: 'subjectId', as: 'subject' });
+User.hasMany(Student, { foreignKey: 'parentId', as: 'children' });
+Student.belongsTo(User, { foreignKey: 'parentId', as: 'parent' });
+Booking.belongsTo(Lesson, { foreignKey: 'lessonId', as: 'lesson' });
+
 // Lesson → Material
 Lesson.hasMany(Material,   { foreignKey: 'lessonId', as: 'materials' });
 Material.belongsTo(Lesson, { foreignKey: 'lessonId', as: 'lesson'    });

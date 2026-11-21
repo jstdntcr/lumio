@@ -12,11 +12,13 @@ function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (err.name === 'SequelizeForeignKeyConstraintError') return res.status(400).json({ error: 'Referenced record does not exist or is still in use' });
+
+  if (status >= 500 && process.env.NODE_ENV !== 'production') {
     console.error(err);
   }
 
-  res.status(status).json({ error: err.message || 'Internal server error' });
+  res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err.message || 'Request failed') });
 }
 
 module.exports = { notFound, errorHandler };

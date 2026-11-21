@@ -29,7 +29,7 @@ exports.update = async (req, res, next) => {
   try {
     const subject = await Subject.findByPk(req.params.id);
     if (!subject) return res.status(404).json({ error: 'Subject not found' });
-    await subject.update(req.body);
+    await subject.update(Object.fromEntries(Object.entries(req.body).filter(([k]) => ['name', 'description', 'iconName'].includes(k))));
     res.json(subject);
   } catch (err) { next(err); }
 };

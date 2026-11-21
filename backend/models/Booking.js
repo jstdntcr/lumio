@@ -5,6 +5,7 @@ module.exports = (sequelize, DataTypes) => {
   class Booking extends Model {}
 
   Booking.init({
+    lessonId: { type: DataTypes.INTEGER, allowNull: true, unique: true },
     tutorId: {
       type: DataTypes.INTEGER,
       allowNull: false,

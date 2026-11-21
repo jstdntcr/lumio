@@ -28,13 +28,13 @@ exports.getAll = async (req, res, next) => {
     const { count, rows } = await Tutor.findAndCountAll({
       where,
       include: TUTOR_INCLUDE,
-      limit:  Math.min(parseInt(limit)  || 12, 50),
-      offset: Math.max(parseInt(offset) || 0,  0),
+      limit: Math.min(Number(limit), 50),
+      offset: Number(offset),
       order:  [[sortField, sortOrder]],
       distinct: true,
     });
 
-    res.json({ total: count, limit: parseInt(limit), offset: parseInt(offset), items: rows });
+    res.json({ total: count, limit: Math.min(Number(limit), 50), offset: Number(offset), items: rows });
   } catch (err) { next(err); }
 };
 

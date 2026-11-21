@@ -1,5 +1,5 @@
 'use strict';
-const { Booking, Tutor, Student, Subject } = require('../models');
+const { Booking, Tutor, Student, Subject, Lesson, sequelize } = require('../models');
 
 const BOOKING_INCLUDE = [
   { model: Tutor,   as: 'tutor',   attributes: ['id', 'name', 'photoUrl', 'hourlyRate'] },
@@ -57,10 +57,25 @@ exports.updateStatus = async (req, res, next) => {
     if (!ALLOWED_STATUSES.includes(status)) {
       return res.status(400).json({ error: `status must be one of: ${ALLOWED_STATUSES.join(', ')}` });
     }
-    const booking = await Booking.findByPk(req.params.id);
-    if (!booking) return res.status(404).json({ error: 'Booking not found' });
-    await booking.update({ status });
-    res.json({ id: booking.id, status: booking.status });
+    const result = await sequelize.transaction(async transaction => {
+      const booking = await Booking.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!booking) throw Object.assign(new Error('Booking not found'), { status: 404 });
+      if (booking.status !== status && booking.status !== 'pending') {
+        throw Object.assign(new Error('A resolved booking cannot change status'), { status: 409 });
+      }
+      if (status === 'accepted' && !booking.lessonId) {
+        const { topic, scheduledAt = booking.requestedAt, durationMinutes = 60 } = req.body;
+        if (typeof topic !== 'string' || !topic.trim() || !scheduledAt) {
+          throw Object.assign(new Error('topic and scheduledAt are required to accept a booking'), { status: 400 });
+        }
+        const lesson = await Lesson.create({ tutorId: booking.tutorId, studentId: booking.studentId,
+          subjectId: booking.subjectId, topic: topic.trim(), scheduledAt, durationMinutes }, { transaction });
+        booking.lessonId = lesson.id;
+      }
+      await booking.update({ status, lessonId: booking.lessonId }, { transaction });
+      return { id: booking.id, status: booking.status, lessonId: booking.lessonId };
+    });
+    res.json(result);
   } catch (err) { next(err); }
 };
 
