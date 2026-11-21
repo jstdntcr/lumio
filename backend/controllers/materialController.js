@@ -1,4 +1,5 @@
 'use strict';
+const { scope } = require('../middleware/access');
 const { Material, Tutor, Subject, Lesson, sequelize } = require('../models');
 const { ids } = require('./relations');
 
@@ -16,7 +17,7 @@ exports.getAll = async (req, res, next) => {
     if (subjectId) where.subjectId = parseInt(subjectId);
     if (lessonId)  where.id = { [require('sequelize').Op.in]: (await sequelize.models.LessonMaterials.findAll({ where: { lessonId: Number(lessonId) }, attributes: ['materialId'] })).map(row => row.materialId) };
 
-    const materials = await Material.findAll({ where, include: MATERIAL_INCLUDE, order: [['createdAt', 'DESC']] });
+    const materials = await Material.findAll({ where: scope(req, where), include: MATERIAL_INCLUDE, order: [['createdAt', 'DESC']] });
     res.json(materials);
   } catch (err) { next(err); }
 };

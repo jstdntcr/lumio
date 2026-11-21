@@ -5,6 +5,9 @@ module.exports = (sequelize, DataTypes) => {
   class User extends Model {}
 
   User.init({
+    name: { type: DataTypes.STRING, allowNull: true },
+    isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     email: {
       type: DataTypes.STRING,
       allowNull: false,
@@ -47,7 +50,7 @@ module.exports = (sequelize, DataTypes) => {
     sequelize,
     modelName: 'User',
     defaultScope: {
-      attributes: { exclude: ['passwordHash', 'refreshToken', 'googleId'] },
+      attributes: { exclude: ['passwordHash', 'refreshToken', 'googleId', 'tokenVersion'] },
     },
     scopes: {
       withSecrets: { attributes: {} },

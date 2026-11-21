@@ -1,4 +1,5 @@
 'use strict';
+const { scope } = require('../middleware/access');
 const { Booking, Tutor, Student, Subject, Lesson, sequelize } = require('../models');
 
 const BOOKING_INCLUDE = [
@@ -19,7 +20,7 @@ exports.getAll = async (req, res, next) => {
     if (status && ALLOWED_STATUSES.includes(status)) where.status = status;
 
     const bookings = await Booking.findAll({
-      where,
+      where: scope(req, where),
       include: BOOKING_INCLUDE,
       order: [['createdAt', 'DESC']],
     });

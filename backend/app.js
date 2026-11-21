@@ -3,7 +3,6 @@ const express = require('express');
 const cors    = require('cors');
 const morgan  = require('morgan');
 const helmet  = require('helmet');
-const path    = require('path');
 
 const tutorRoutes    = require('./routes/tutorRoutes');
 const studentRoutes  = require('./routes/studentRoutes');
@@ -12,23 +11,28 @@ const lessonRoutes   = require('./routes/lessonRoutes');
 const bookingRoutes  = require('./routes/bookingRoutes');
 const materialRoutes = require('./routes/materialRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
-const db = require('./models');
+
 
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL || '*', credentials: true }));
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+morgan.token('safe-url', req => req.originalUrl.split('?')[0]);
+app.use(morgan(':method :safe-url :status :response-time ms'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 
 app.get('/health', (_req, res) =>
   res.json({ status: 'ok', timestamp: new Date().toISOString() })
 );
 
+app.use('/api/auth', require('./routes/authRoutes'));
+app.patch('/api/profile', require('./middleware/auth').authenticate, require('./services/cookies').origin, require('./controllers/authController').profile);
+
 app.use('/api', require('./middleware/validate'));
+app.use('/api', require('./middleware/access').authorize);
 
 app.use('/api/subjects',  subjectRoutes);
 app.use('/api/tutors',    tutorRoutes);

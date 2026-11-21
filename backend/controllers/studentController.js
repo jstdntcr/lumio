@@ -1,4 +1,5 @@
 'use strict';
+const { scope } = require('../middleware/access');
 const { Student, User, sequelize } = require('../models');
 const { ids } = require('./relations');
 
@@ -7,9 +8,9 @@ const STUDENT_INCLUDE = [
   { model: User, as: 'user', attributes: ['id', 'email', 'avatarUrl'] },
 ];
 
-exports.getAll = async (_req, res, next) => {
+exports.getAll = async (req, res, next) => {
   try {
-    const students = await Student.findAll({ include: STUDENT_INCLUDE, order: [['name', 'ASC']] });
+    const students = await Student.findAll({ where: scope(req), include: STUDENT_INCLUDE, order: [['name', 'ASC']] });
     res.json(students);
   } catch (err) { next(err); }
 };

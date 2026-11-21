@@ -1,4 +1,5 @@
 'use strict';
+const { scope } = require('../middleware/access');
 const { Op } = require('sequelize');
 const { Lesson, Tutor, Student, Subject, sequelize } = require('../models');
 const { ids } = require('./relations');
@@ -26,7 +27,7 @@ exports.getAll = async (req, res, next) => {
     }
 
     const { count, rows } = await Lesson.findAndCountAll({
-      where,
+      where: scope(req, where),
       include: LESSON_INCLUDE,
       limit: Math.min(Number(limit), 100),
       offset: Number(offset),

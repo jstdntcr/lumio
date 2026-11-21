@@ -1,6 +1,8 @@
 'use strict';
 // Run only against a disposable migrated and seeded database.
 process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-access-secret-with-at-least-32-characters';
+process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-with-at-least-32-characters';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../app');
@@ -8,11 +10,12 @@ const db = require('../models');
 
 test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
   assert.match(process.env.DATABASE_URL || '', /stage01|test/, 'Use a disposable test database');
+  const session = await require('../services/auth').loginSession(1);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   async function call(path, method = 'GET', body, status = 200) {
-    const res = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = res.status === 204 ? null : await res.json();
     assert.equal(res.status, status, JSON.stringify(data));
     return data;
@@ -119,7 +122,7 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
     }
     created.length = 0;
   } finally {
-    for (const [resource,id] of [...created].reverse()) await fetch(`${base}/api/${resource}/${id}`, { method: 'DELETE' });
+    for (const [resource,id] of [...created].reverse()) await fetch(`${base}/api/${resource}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${session.accessToken}` } });
     for (const user of users) await user.destroy();
     await new Promise(resolve => server.close(resolve));
     await db.sequelize.close();

@@ -5,7 +5,7 @@ const { ids } = require('./relations');
 
 const TUTOR_INCLUDE = [
   { model: Subject, as: 'subjects', through: { attributes: [] }, attributes: ['id', 'name', 'iconName'] },
-  { model: User,    as: 'user',    attributes: ['id', 'email', 'avatarUrl'] },
+  { model: User,    as: 'user',    attributes: ['id', 'avatarUrl'] },
 ];
 
 exports.getAll = async (req, res, next) => {
