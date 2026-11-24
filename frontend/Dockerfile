@@ -2,7 +2,11 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/build.mjs frontend/index.html ./
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/src ./src
+COPY frontend/public ./public
+COPY frontend/e2e ./e2e
+COPY frontend/playwright.config.ts ./
 RUN npm run build
 
 FROM nginx:stable-alpine

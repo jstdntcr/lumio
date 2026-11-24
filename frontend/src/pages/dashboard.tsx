@@ -1,0 +1,8 @@
+import { Link } from 'react-router-dom';
+import { CalendarDays, FolderOpen, Users } from 'lucide-react';
+import { useSession } from '@/features/auth/store';
+import { displayName } from '@/lib/utils';
+import { PageHeader } from '@/components/states';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+export default function DashboardPage(){const user=useSession(s=>s.user)!;return <><PageHeader title={`Здравствуйте, ${displayName(user)}`} description={user.role==='parent'?'Занятия и материалы связанных с вами детей.':'Ваше пространство для занятий и учебных материалов.'}/><section className="rounded-[2rem] bg-secondary p-7 text-secondary-foreground md:p-9"><h2 className="section-title">Продолжим учиться?</h2><p className="mt-3 max-w-xl">Откройте расписание, чтобы посмотреть ближайшие занятия и их участников.</p><Button className="mt-5" asChild><Link to="/lessons">Мои занятия</Link></Button></section><div className="grid gap-4 md:grid-cols-2"><Card className="space-y-4"><FolderOpen aria-hidden/><h2 className="section-title">Учебные материалы</h2><p className="text-muted-foreground">Все доступные файлы и ссылки от репетиторов.</p><Button variant="secondary" asChild><Link to="/materials">Открыть материалы</Link></Button></Card><Card className="space-y-4">{user.role==='admin'?<Users aria-hidden/>:<CalendarDays aria-hidden/>}<h2 className="section-title">{user.role==='admin'?'Управление платформой':'Личный профиль'}</h2><p className="text-muted-foreground">{user.role==='admin'?'Предметы, по которым проходят занятия.':'Информация об аккаунте и ваши предпочтения.'}</p><Button variant="secondary" asChild><Link to={user.role==='admin'?'/admin':'/profile'}>Открыть</Link></Button></Card></div></>;}

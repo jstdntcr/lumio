@@ -6,3 +6,5 @@ dist/
 uploads/*
 !uploads/.gitkeep
 .idea/
+frontend/test-results/
+frontend/playwright-report/

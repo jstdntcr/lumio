@@ -1,0 +1,27 @@
+import { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
+import { apiBase } from '@/api/transport';
+import { refreshSession } from '@/features/auth/session';
+import { useSession } from '@/features/auth/store';
+import { queryClient } from './query-client';
+export function useRealtime(){
+  const token=useSession(state=>state.accessToken);
+  const [connected,setConnected]=useState(false);
+  useEffect(()=>{
+    if(!token)return;
+    const target=new URL(apiBase,window.location.origin).origin;
+    const socket=io(target,{auth:{token}});
+    let active=true,refreshing=false;
+    const refresh=async()=>{
+      if(refreshing||!active)return;refreshing=true;
+      try{await refreshSession();}catch{/* Session guard handles invalidation. */}finally{refreshing=false;}
+    };
+    socket.on('connect',()=>setConnected(true));
+    socket.on('disconnect',reason=>{setConnected(false);if(reason==='io server disconnect')void refresh();});
+    socket.on('connect_error',error=>{setConnected(false);if(error.data?.status===401)void refresh();});
+    const invalidate=()=>{void queryClient.invalidateQueries({queryKey:['private','lessons']});};
+    socket.on('booking:updated',invalidate);socket.on('booking:requested',invalidate);
+    return()=>{active=false;socket.removeAllListeners();socket.disconnect();setConnected(false);};
+  },[token]);
+  return connected;
+}
