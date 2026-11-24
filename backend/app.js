@@ -17,7 +17,7 @@ const app = express();
 app.set('trust proxy',process.env.TRUST_PROXY === '1' ? 1 : false);
 
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || require('./config/origins').isAllowedOrigin(origin)), credentials: true }));
 morgan.token('safe-url', req => req.originalUrl.split('?')[0]);
 app.use(morgan(':method :safe-url :status :response-time ms'));
 app.use(express.json());

@@ -6,15 +6,15 @@ const { Tutor, Student } = require('../models');
 const messages = require('../services/messages');
 const v = require('./validation');
 const events = require('./events');
+const { isAllowedOrigin } = require('../config/origins');
 const room = id => `lesson_${id}`;
 const peer = socket => ({ peerId: socket.id, userId: socket.data.user.id, role: socket.data.user.role, name: socket.data.user.name || socket.data.user.role });
 
 exports.attach = httpServer => {
-  const origin = process.env.CLIENT_URL || 'http://localhost:5173';
   const io = new Server(httpServer, {
-    cors: { origin, credentials: true },
+    cors: { origin: (origin, callback) => callback(null, !origin || isAllowedOrigin(origin)), credentials: true },
     // CORS alone does not protect a direct WebSocket upgrade.
-    allowRequest: (req, callback) => callback(null, !req.headers.origin || req.headers.origin === origin),
+    allowRequest: (req, callback) => callback(null, !req.headers.origin || isAllowedOrigin(req.headers.origin)),
     maxHttpBufferSize: 128 * 1024,
     serveClient: false,
   });

@@ -1,10 +1,35 @@
+# Dependencies, builds and caches (at any level)
 node_modules/
-.env
-*.log
 dist/
-.DS_Store
-uploads/*
-!uploads/.gitkeep
+coverage/
+.nyc_output/
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Local configuration and secrets; keep sanitized setup templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Runtime uploads; keep the storage directory placeholder
+**/uploads/*
+!**/uploads/.gitkeep
+
+# Logs and generated browser test artifacts
+*.log
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Personal editor and OS files
 .idea/
-frontend/test-results/
-frontend/playwright-report/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~

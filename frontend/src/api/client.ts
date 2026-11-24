@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import axios, { CanceledError } from 'axios';
 import { apiBase } from './transport';
 import { useSession } from '@/features/auth/store';
@@ -22,11 +23,11 @@ api.interceptors.response.use(response=>response,async(error:unknown)=>{
 });
 export function errorMessage(error:unknown):string{
   if(axios.isAxiosError(error)){
-    if(!error.response)return 'Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.';
-    if(error.response.status===401)return 'Проверьте email и пароль или войдите заново.';
-    if(error.response.status===403)return 'У вас нет доступа к этому действию.';
-    if(error.response.status===404)return 'Запись не найдена.';
-    if(error.response.status===429)return 'Слишком много попыток. Попробуйте немного позже.';
+    if(!error.response)return t("Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.");
+    if(error.response.status===401)return t("Проверьте email и пароль или войдите заново.");
+    if(error.response.status===403)return t("У вас нет доступа к этому действию.");
+    if(error.response.status===404)return t("Запись не найдена.");
+    if(error.response.status===429)return t("Слишком много попыток. Попробуйте немного позже.");
   }
-  return 'Не удалось выполнить действие. Попробуйте ещё раз.';
+  return t("Не удалось выполнить действие. Попробуйте ещё раз.");
 }
