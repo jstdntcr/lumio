@@ -9,7 +9,7 @@ exports.authorize = (req, res, next) => {
   const [resource, id] = req.path.split('/').filter(Boolean);
   const Model = resources[resource];
   if (!Model) return next();
-  const read = req.method === 'GET';
+  const read = ['GET','HEAD'].includes(req.method);
   if (read && ['subjects','tutors'].includes(resource)) return next();
   authenticate(req, res, async err => {
     if (err) return next(err);

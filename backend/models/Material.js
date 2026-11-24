@@ -5,6 +5,7 @@ module.exports = (sequelize, DataTypes) => {
   class Material extends Model {}
 
   Material.init({
+    storageKey: { type: DataTypes.STRING, allowNull: true, unique: true },
     title: {
       type: DataTypes.STRING,
       allowNull: false,
@@ -48,6 +49,8 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     sequelize,
     modelName: 'Material',
+    defaultScope: { attributes: { exclude: ['storageKey'] } },
+    scopes: { withStorage: { attributes: {} } },
   });
 
   return Material;

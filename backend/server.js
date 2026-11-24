@@ -23,6 +23,8 @@ async function start() {
   try {
     require('./config/auth')();
     await db.sequelize.authenticate();
+    await require('./storage/files').init();
+    await require('./scripts/prune-storage').prune();
     await mongo.connect();
     await require('./services/reviews').syncAll();
     if (stopping) return;

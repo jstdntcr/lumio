@@ -14,6 +14,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 
 const app = express();
+app.set('trust proxy',process.env.TRUST_PROXY === '1' ? 1 : false);
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
@@ -41,6 +42,8 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.patch('/api/profile', require('./middleware/auth').authenticate, require('./services/cookies').origin, require('./controllers/authController').profile);
 
 app.use('/api', require('./routes/documentRoutes'));
+
+app.use('/api/materials', require('./routes/uploadRoutes'));
 
 app.use('/api', require('./middleware/validate'));
 app.use('/api', require('./middleware/access').authorize);

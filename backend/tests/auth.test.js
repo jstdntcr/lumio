@@ -64,7 +64,7 @@ test('Authentication, OAuth, token rotation and resource ownership', async () =>
     assert.equal((await call('/api/lessons', { token: parentToken })).data.total, 1);
     await call('/api/lessons/1', { token: tutorToken }, 403);
     await call(`/api/lessons/${lessonId}`, { method: 'PUT', token: studentToken, body: { topic: 'Forbidden' } }, 403);
-    const material = await call('/api/materials', { method: 'POST', token: tutorToken, body: { tutorId, title: 'Private', fileUrl: '/uploads/private.pdf', lessonIds: [lessonId] } }, 201);
+    const material = await call('/api/materials', { method: 'POST', token: tutorToken, body: { tutorId, title: 'Private', type: 'link', fileUrl: 'https://example.com/private.pdf', lessonIds: [lessonId] } }, 201);
     materials.push(material.data.id);
     assert.equal((await call('/api/materials', { token: parentToken })).data.length, 1);
     await call('/api/materials/1', { token: studentToken }, 403);

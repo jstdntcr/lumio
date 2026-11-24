@@ -15,7 +15,9 @@
     "test:integration": "node --test --test-concurrency=1 tests/*.test.js",
     "mongo:sync-ratings": "node scripts/sync-ratings.js",
     "test:documents": "node --test tests/documents.test.js",
-    "test:realtime": "node --test tests/realtime.test.js"
+    "test:realtime": "node --test tests/realtime.test.js",
+    "storage:prune": "node scripts/prune-storage.js",
+    "test:files": "node --test tests/files.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -28,10 +30,12 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.3",
     "morgan": "^1.10.0",
+    "multer": "^2.4.0",
     "pg": "^8.12.0",
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.3",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.4",

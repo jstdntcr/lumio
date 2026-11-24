@@ -1,0 +1,66 @@
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  PORT: "5000"
+  DB_SSL: "false"
+  DATABASE_URL: postgresql://${POSTGRES_USER:-lumio}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lumio_db}
+  MONGO_URI: mongodb://${MONGO_USER:-lumio}:${MONGO_PASSWORD:?Set MONGO_PASSWORD}@mongo:27017/${MONGO_DB:-lumio_db}?authSource=admin
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+  JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+  CLIENT_URL: ${CLIENT_URL:-http://localhost:8080}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  TRUST_PROXY: "1"
+  UPLOAD_DIR: /app/uploads
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost:8080/api/auth/google/callback}
+
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lumio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-lumio_db}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+  mongo:
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-lumio}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-lumio_db}
+  migrate:
+    build:
+      context: ./backend
+      target: migration
+    environment: *backend-environment
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    environment: *backend-environment
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      mongo: { condition: service_healthy }
+    volumes:
+      - uploads:/app/uploads
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  uploads:

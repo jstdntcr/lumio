@@ -3,6 +3,8 @@ function notFound(req, res) {
 }
 
 function errorHandler(err, _req, res, _next) {
+  if (res.headersSent) return _next(err);
+  if(err.name === 'MulterError') return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({error: err.code === 'LIMIT_FILE_SIZE' ? 'Maximum file size is 50 MiB' : 'Invalid multipart upload', code:err.code});
   const status = err.status || err.statusCode || 500;
 
   if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
