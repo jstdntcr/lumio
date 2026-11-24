@@ -14,10 +14,12 @@ review.index({ tutorId: 1, studentId: 1 }, { unique: true });
 review.index({ tutorId: 1, _id: -1 });
 const chat = new Schema({
   lessonId: id, senderId: id,
+  clientMessageId: { type: String, maxlength: 64 },
   senderRole: { type: String, required: true, enum: ['student','tutor'] },
   senderName: { type: String, required: true, maxlength: 255 },
   text: { type: String, required: true, trim: true, maxlength: 4000 },
   readBy: [{ _id: false, userId: id, readAt: { type: Date, default: Date.now } }],
 }, { timestamps: true, bufferCommands: false, versionKey: false });
 chat.index({ lessonId: 1, _id: -1 });
+chat.index({ lessonId: 1, senderId: 1, clientMessageId: 1 }, { unique: true, partialFilterExpression: { clientMessageId: { $type: 'string' } } });
 module.exports = { Review: connection.model('Review', review), ChatMessage: connection.model('ChatMessage', chat) };

@@ -1,8 +1,10 @@
 require('dotenv').config();
 const app = require('./app');
+const { createServer } = require('node:http');
 const db = require('./models');
 const mongo = require('./config/mongo');
 let server;
+let realtime;
 let stopping = false;
 async function stop(code = 0) {
   if (stopping) return;
@@ -10,7 +12,8 @@ async function stop(code = 0) {
   const timeout = setTimeout(() => process.exit(1), 10000);
   timeout.unref();
   try {
-    if (server) await new Promise(resolve => server.close(resolve));
+    if (realtime) await realtime.close();
+    else if (server) await new Promise(resolve => server.close(resolve));
     await Promise.all([mongo.close(), db.sequelize.close()]);
     process.exitCode = code;
   } catch { process.exitCode = 1; }
@@ -23,7 +26,9 @@ async function start() {
     await mongo.connect();
     await require('./services/reviews').syncAll();
     if (stopping) return;
-    server = app.listen(process.env.PORT || 5000, () => console.log('Lumio server started; PostgreSQL and MongoDB connected'));
+    server = createServer(app);
+    realtime = require('./realtime').attach(server);
+    server.listen(process.env.PORT || 5000, () => console.log('Lumio server started; PostgreSQL, MongoDB and Socket.IO connected'));
     server.on('error', () => { console.error('HTTP server failed'); void stop(1); });
   } catch (e) {
     // Connection errors can contain credentials; do not print raw driver errors.

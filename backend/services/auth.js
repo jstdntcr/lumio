@@ -13,6 +13,12 @@ const verify = (token, refresh = false) => {
     return payload;
   } catch { throw fail('Invalid or expired token'); }
 };
+async function authenticateToken(token) {
+  const claims = verify(token);
+  const user = await User.findByPk(claims.sub, { attributes: ['id','email','name','avatarUrl','role','locale','currency','isActive','tokenVersion'] });
+  if (!user || !user.isActive || user.tokenVersion !== claims.ver) throw fail('Session expired');
+  return { user, claims };
+}
 const safeUser = user => {
   const { id, email, name, avatarUrl, role, locale, currency } = user;
   return { id, email, name, avatarUrl, role, locale, currency };
@@ -51,4 +57,4 @@ async function revoke(token) {
     if (user && user.refreshToken === digest(token)) await user.update({ refreshToken: null, tokenVersion: user.tokenVersion + 1 }, { transaction });
   });
 }
-module.exports = { fail, verify, safeUser, loginSession, rotate, revoke };
+module.exports = { fail, verify, authenticateToken, safeUser, loginSession, rotate, revoke };

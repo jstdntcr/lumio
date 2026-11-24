@@ -48,6 +48,7 @@ exports.create = async (req, res, next) => {
       requestedAt: requestedAt || new Date(),
     });
     const result = await Booking.findByPk(booking.id, { include: BOOKING_INCLUDE });
+    await require('../realtime/events').publish('booking:requested', { bookingId: booking.id, tutorId: booking.tutorId, studentId: booking.studentId, status: booking.status, lessonId: booking.lessonId });
     res.status(201).json(result);
   } catch (err) { next(err); }
 };
@@ -61,6 +62,7 @@ exports.updateStatus = async (req, res, next) => {
     const result = await sequelize.transaction(async transaction => {
       const booking = await Booking.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!booking) throw Object.assign(new Error('Booking not found'), { status: 404 });
+      const changed = booking.status !== status;
       if (booking.status !== status && booking.status !== 'pending') {
         throw Object.assign(new Error('A resolved booking cannot change status'), { status: 409 });
       }
@@ -84,9 +86,10 @@ exports.updateStatus = async (req, res, next) => {
         }
       }
       await booking.update({ status, lessonId: booking.lessonId }, { transaction });
-      return { id: booking.id, status: booking.status, lessonId: booking.lessonId };
+      return { id: booking.id, status: booking.status, lessonId: booking.lessonId, tutorId: booking.tutorId, studentId: booking.studentId, changed };
     });
-    res.json(result);
+    if (result.changed) await require('../realtime/events').publish('booking:updated', { bookingId: result.id, tutorId: result.tutorId, studentId: result.studentId, status: result.status, lessonId: result.lessonId });
+    res.json({ id: result.id, status: result.status, lessonId: result.lessonId });
   } catch (err) { next(err); }
 };
 
