@@ -1,16 +1,24 @@
-import { intlLocales } from '@/i18n';
-import { usePreferences } from '@/i18n/preferences';
-import { TutorPrice } from '@/components/tutor-price';
-import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { Star } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { resources } from '@/api/resources';
 import { PageHeader, EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { TutorCard } from '@/components/tutor-card';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Pagination } from '@/components/pagination';
-export default function TutorsPage(){const {t}=useTranslation();const locale=usePreferences(s=>s.locale);const [offset,setOffset]=useState(0);const query=useQuery({queryKey:['public','tutors',offset],queryFn:({signal})=>resources.tutors(offset,signal)});return <div className="page"><PageHeader title={t("Репетиторы")} description={t("Познакомьтесь с преподавателями и предметами, которые они ведут.")}/>{query.isPending?<LoadingState/>:query.isError?<ErrorState retry={()=>void query.refetch()}/>:<>{!query.data.items.length?<EmptyState title={t("Репетиторов пока нет")} description={t("Здесь появятся преподаватели, доступные на платформе.")}/>:<div className="grid gap-5 md:grid-cols-2">{query.data.items.map(tutor=><Card key={tutor.id} className="flex flex-col gap-4"><div className="flex items-center gap-4"><Avatar name={tutor.name} className="size-16 text-xl"/><div><h2 className="section-title">{tutor.name}</h2><p className="text-sm text-muted-foreground">{tutor.city||t("Онлайн")}</p></div></div><div className="flex flex-wrap gap-2">{tutor.subjects.map(s=><Badge key={s.id}>{s.name}</Badge>)}</div>{tutor.bio&&<p className="line-clamp-3 text-muted-foreground">{tutor.bio}</p>}<TutorPrice amount={tutor.hourlyRate}/><div className="mt-auto flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-sm"><Star className="size-4" aria-hidden/>{tutor.reviewCount?`${new Intl.NumberFormat(intlLocales[locale],{minimumFractionDigits:1,maximumFractionDigits:1}).format(tutor.rating)} · ${t('reviews',{count:tutor.reviewCount})}`:t("Пока без отзывов")}</span><Button variant="secondary" asChild><Link to={`/tutors/${tutor.id}`}>{t("О преподавателе")}</Link></Button></div></Card>)}</div>}<Pagination {...query.data} onChange={setOffset}/></>}</div>;}
+export default function TutorsPage(){
+  const {t}=useTranslation();const [params,setParams]=useSearchParams();
+  const rawOffset=Number(params.get('offset')||0),rawSubject=Number(params.get('subjectId'));
+  const offset=Number.isSafeInteger(rawOffset)&&rawOffset>=0?rawOffset:0;
+  const filters={search:params.get('search')?.trim()||undefined,city:params.get('city')?.trim()||undefined,subjectId:Number.isSafeInteger(rawSubject)&&rawSubject>0?rawSubject:undefined};
+  const filtered=!!(filters.search||filters.city||filters.subjectId);
+  const query=useQuery({queryKey:['public','tutors',offset,filters],queryFn:({signal})=>resources.tutors(offset,signal,filters)});
+  function changeOffset(value:number){const next=new URLSearchParams(params);if(value)next.set('offset',String(value));else next.delete('offset');setParams(next);}
+  return <div className="page"><PageHeader title={t('Репетиторы')} description={t('Познакомьтесь с преподавателями и предметами, которые они ведут.')}/>
+    {filtered&&<div className="flex flex-wrap items-center gap-3 rounded-3xl bg-card p-4"><p className="min-w-0 flex-1 break-words text-sm">{t('landing.catalog.filtered')}{filters.search&&` · ${filters.search}`}{filters.city&&` · ${filters.city}`}</p><Button variant="secondary" size="sm" onClick={()=>setParams({})}>{t('landing.catalog.reset')}</Button></div>}
+    {query.isPending?<LoadingState/>:query.isError?<ErrorState retry={()=>void query.refetch()}/>:<>
+      {!query.data.items.length?<EmptyState title={t(filtered?'landing.catalog.empty':'Репетиторов пока нет')} description={t(filtered?'landing.catalog.emptyDescription':'Здесь появятся преподаватели, доступные на платформе.')}/>:<div className="grid gap-5 md:grid-cols-2">{query.data.items.map(tutor=><TutorCard key={tutor.id} tutor={tutor}/>)}</div>}
+      <Pagination {...query.data} onChange={changeOffset}/>
+    </>}
+  </div>;
+}

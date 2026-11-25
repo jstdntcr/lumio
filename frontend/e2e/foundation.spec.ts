@@ -14,6 +14,8 @@ function fixture(userRole='student',authenticated=false,preferences={locale:'ru'
    if(path==='/api/auth/logout'){signedIn=false;return route.fulfill({status:204});}
    if(path==='/api/tutors')return failTutors?json({error:'Unavailable'},503):json({items:[tutor],total:1,limit:12,offset:0});
    if(path==='/api/tutors/1')return json(tutor);
+   if(path==='/api/subjects')return json([{id:1,name:'Математика',iconName:'calculator'}]);
+   if(path==='/api/tutors/1/reviews')return json({items:[],nextCursor:null});
    if(!signedIn||req.headers().authorization!=='Bearer test-access-token')return json({error:'Unauthorized'},401);
    if(path==='/api/profile'&&req.method()==='PATCH'){if(failProfile)return json({error:'Unavailable'},503);Object.assign(user,req.postDataJSON());return json(user);}
    if(path==='/api/lessons')return json({items:[lesson],total:1,limit:12,offset:0});
@@ -61,18 +63,18 @@ test('admin route is available to admin',async({page})=>{
 
 test('guest language and currency update prices, persist and keep tutor content',async({page})=>{
  await fixture().install(page);await page.goto('/tutors');
- await page.getByRole('combobox',{name:'Язык',exact:true}).selectOption('en');
+ await page.getByRole('banner').getByRole('combobox',{name:'Язык',exact:true}).selectOption('en');
  await expect(page.getByRole('heading',{name:'Tutors',exact:true})).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('lang','en');await expect(page).toHaveTitle('Tutors — Lumio');
- await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('USD');
+ await page.getByRole('banner').getByRole('combobox',{name:'Currency',exact:true}).selectOption('USD');
  await expect(page.getByText(/USD\s+9\.00 \/ hour/)).toBeVisible();
  await expect(page.getByText('Demo exchange rates; amounts are approximate.')).toBeVisible();
- await page.reload();await expect(page.getByRole('combobox',{name:'Language',exact:true})).toHaveValue('en');
- await expect(page.getByRole('combobox',{name:'Currency',exact:true})).toHaveValue('USD');
+ await page.reload();await expect(page.getByRole('banner').getByRole('combobox',{name:'Language',exact:true})).toHaveValue('en');
+ await expect(page.getByRole('banner').getByRole('combobox',{name:'Currency',exact:true})).toHaveValue('USD');
  await page.getByRole('link',{name:'About the tutor',exact:true}).click();
  await expect(page.getByText(/USD\s+9\.00 \/ hour/)).toBeVisible();
  await expect(page.getByRole('heading',{name:'Тестовый преподаватель',exact:true})).toBeVisible();
- await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('be');
+ await page.getByRole('banner').getByRole('combobox',{name:'Language',exact:true}).selectOption('be');
  await expect(page.getByRole('heading',{name:'Пра выкладчыка',exact:true})).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('lang','be');
 });
@@ -81,22 +83,22 @@ test('account preferences override guest choices and survive refresh; failed sav
  const data=fixture('student',true,{locale:'be',currency:'EUR'});await data.install(page);
  await page.addInitScript(()=>{localStorage.setItem('lumio_locale','en');localStorage.setItem('lumio_currency','USD');});
  await page.goto('/profile');await expect(page.getByRole('heading',{name:'Профіль',exact:true})).toBeVisible();
- await expect(page.getByRole('combobox',{name:'Валюта',exact:true}).first()).toHaveValue('EUR');
+ await expect(page.getByRole('banner').getByRole('combobox',{name:'Валюта',exact:true}).first()).toHaveValue('EUR');
  const saved=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/profile'&&req.method()==='PATCH');
- await page.getByRole('combobox',{name:'Мова',exact:true}).first().selectOption('en');expect((await saved).postDataJSON()).toEqual({locale:'en'});
+ await page.getByRole('banner').getByRole('combobox',{name:'Мова',exact:true}).first().selectOption('en');expect((await saved).postDataJSON()).toEqual({locale:'en'});
  await expect(page.getByRole('heading',{name:'Profile',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'Profile',exact:true})).toBeVisible();
- data.setProfileFailure(true);await page.getByRole('combobox',{name:'Currency',exact:true}).first().selectOption('RUB');
- await expect(page.getByRole('alert').first()).toBeVisible();await expect(page.getByRole('combobox',{name:'Currency',exact:true}).first()).toHaveValue('EUR');
+ data.setProfileFailure(true);await page.getByRole('banner').getByRole('combobox',{name:'Currency',exact:true}).first().selectOption('RUB');
+ await expect(page.getByRole('alert').first()).toBeVisible();await expect(page.getByRole('banner').getByRole('combobox',{name:'Currency',exact:true}).first()).toHaveValue('EUR');
 });
 
 test.describe('browser language',()=>{
  test.use({locale:'en-US'});
  test('uses English for a new guest',async({page})=>{
-  await fixture().install(page);await page.goto('/');await expect(page.getByRole('heading',{name:'Tutoring, all in one place'})).toBeVisible();
-  await page.goto('/tutors');await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('be');
+  await fixture().install(page);await page.goto('/');await expect(page.getByRole('heading',{name:'Find your tutor'})).toBeVisible();
+  await page.goto('/tutors');await page.getByRole('banner').getByRole('combobox',{name:'Language',exact:true}).selectOption('be');
   await expect(page.getByText('4,5 · 2 водгукі')).toBeVisible();
-  await page.getByRole('combobox',{name:'Валюта',exact:true}).selectOption('USD');
+  await page.getByRole('banner').getByRole('combobox',{name:'Валюта',exact:true}).selectOption('USD');
   await expect(page.getByText(/9,00\s+USD \/ гадзіна/)).toBeVisible();
  });
 });
@@ -105,13 +107,13 @@ test('Belarusian dates in the cabinet and lesson schedule',async({page})=>{
  await page.clock.setFixedTime(new Date(2026,10,24,12));
  await fixture('student',true).install(page);await page.goto('/lessons');
  await expect(page.getByRole('heading',{name:'Занятия',exact:true})).toBeVisible();
- await page.getByRole('combobox',{name:'Язык',exact:true}).selectOption('be');
+ await page.getByRole('banner').getByRole('combobox',{name:'Язык',exact:true}).selectOption('be');
  await expect(page.getByRole('heading',{name:'Заняткі',exact:true})).toBeVisible();
 
  await expect(page.locator('time')).toContainText('снежня');
  await expect(page.locator('header').first()).toContainText('аўторак, 24 лістапада');
  await page.getByRole('link',{name:'Падрабязней'}).click();
  await expect(page.getByText(/1 снежня/)).toBeVisible();
- await page.getByRole('combobox',{name:'Мова',exact:true}).selectOption('en');
+ await page.getByRole('banner').getByRole('combobox',{name:'Мова',exact:true}).selectOption('en');
  await expect(page.locator('header').first()).toContainText('Tuesday, November 24');
 });

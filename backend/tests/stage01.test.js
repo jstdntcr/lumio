@@ -43,6 +43,9 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
     for (const role of ['tutor','student','parent']) users.push(await db.User.create({ email: `${role}-${Date.now()}@example.com`, role }));
     const tutor = await call('/api/tutors', 'POST', { name: 'Test Tutor', userId: users[0].id, subjectId: subject.id }, 201);
     created.push(['tutors',tutor.id]);
+    const subjectSearch = await call(`/api/tutors?search=${encodeURIComponent(subject.name)}`);
+    assert.deepEqual(subjectSearch.items.map(item => item.id), [tutor.id], 'Search must match a subject even when the tutor name does not contain it');
+    assert.equal((await call(`/api/tutors?search=${encodeURIComponent(subject.name)}&subjectId=1`)).total, 0, 'Subject and search filters must combine');
     const student = await call('/api/students', 'POST', { name: 'Test Student', userId: users[1].id, parentId: users[2].id }, 201);
     created.push(['students',student.id]);
     assert.equal((await users[2].getChildren()).length, 1);

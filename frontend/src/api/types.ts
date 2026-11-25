@@ -10,3 +10,7 @@ export interface Tutor extends Person { bio: string | null; city: string | null;
 export interface Lesson { id: number; topic: string; scheduledAt: string; durationMinutes: number; status: 'planned' | 'done' | 'cancelled'; tutor: Person | null; students: Person[]; subject: Subject | null; notes: string | null }
 export interface Material { id: number; title: string; description: string | null; type: 'file' | 'link' | 'video'; fileUrl: string; fileName: string | null; fileSize: number | null; tutor: Person | null; subject: Subject | null; lessons: Pick<Lesson, 'id' | 'topic'>[] }
 export interface ApiErrorBody { error?: string; details?: { field: string; message: string }[] }
+
+export interface Review { _id:string; authorName:string; rating:number; comment:string; createdAt:string }
+export interface ReviewPage { items:Review[]; nextCursor:string|null }
+export interface TutorFilters { search?:string; city?:string; subjectId?:number }

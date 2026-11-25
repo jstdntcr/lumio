@@ -20,7 +20,12 @@ exports.getAll = async (req, res, next) => {
     if (city)      where.city   = { [Op.iLike]: `%${city}%` };
     if (minRating) where.rating = { [Op.gte]: parseFloat(minRating) };
     if (subjectId) where.id = { [require('sequelize').Op.in]: (await sequelize.models.TutorSubjects.findAll({ where: { subjectId: Number(subjectId) }, attributes: ['tutorId'] })).map(row => row.tutorId) };
-    if (search)    where.name   = { [Op.iLike]: `%${search}%` };
+    if (search?.trim()) {
+      const pattern = { [Op.iLike]: `%${search.trim()}%` };
+      const subjects = await Subject.findAll({ where: { name: pattern }, attributes: ['id'] });
+      const links = subjects.length ? await sequelize.models.TutorSubjects.findAll({ where: { subjectId: subjects.map(subject => subject.id) }, attributes: ['tutorId'] }) : [];
+      where[Op.or] = [{ name: pattern }, { id: { [Op.in]: links.map(link => link.tutorId) } }];
+    }
 
     const ALLOWED_SORT = ['rating', 'hourlyRate', 'experienceYears', 'reviewCount'];
     const sortField = ALLOWED_SORT.includes(sort) ? sort : 'rating';

@@ -33,3 +33,8 @@
   .label { @apply text-sm font-semibold; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }
+@layer components {
+  .landing-eyebrow { @apply text-sm font-semibold uppercase tracking-widest; }
+  .landing-heading { @apply font-serif text-3xl leading-tight font-extrabold md:text-4xl; }
+  .landing-text-link { @apply inline-flex min-h-11 items-center font-semibold text-accent-foreground underline decoration-current/40 underline-offset-4; }
+}

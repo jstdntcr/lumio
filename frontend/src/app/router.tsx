@@ -10,7 +10,28 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 const Home=lazy(()=>import('@/pages/home')),Login=lazy(()=>import('@/pages/login')),Tutors=lazy(()=>import('@/pages/tutors')),Tutor=lazy(()=>import('@/pages/tutor')),Dashboard=lazy(()=>import('@/pages/dashboard')),Lessons=lazy(()=>import('@/pages/lessons')),Lesson=lazy(()=>import('@/pages/lesson')),Materials=lazy(()=>import('@/pages/materials')),Profile=lazy(()=>import('@/pages/profile')),Admin=lazy(()=>import('@/pages/admin')),NotFound=lazy(()=>import('@/pages/not-found')),Forbidden=lazy(()=>import('@/pages/forbidden'));
 const UiPreview=import.meta.env.DEV?lazy(()=>import('@/pages/ui-preview')):()=>null;
-function RouteEffects(){const {i18n}=useTranslation();const {pathname}=useLocation();useEffect(()=>{document.title=t("Lumio — занятия с репетитором");},[pathname,i18n.resolvedLanguage]);useEffect(()=>{window.scrollTo(0,0);document.getElementById('main-content')?.focus({preventScroll:true});},[pathname]);return null;}
+function RouteEffects(){
+ const {i18n}=useTranslation();const {pathname,hash,key}=useLocation();
+ useEffect(()=>{document.title=t("Lumio — занятия с репетитором");},[pathname,i18n.resolvedLanguage]);
+ useEffect(()=>{
+  let frame:number|undefined,observer:MutationObserver|undefined;
+  function scrollToTarget(){
+   const target=hash?document.getElementById(hash.slice(1)):null;
+   if(hash&&!target)return false;
+   observer?.disconnect();
+   frame=requestAnimationFrame(()=>{
+    if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
+    else{window.scrollTo(0,0);document.getElementById('main-content')?.focus({preventScroll:true});}
+   });return true;
+  }
+  // A cross-page anchor can precede the lazy-loaded landing section.
+  if(!scrollToTarget()){
+   observer=new MutationObserver(()=>{scrollToTarget();});
+   observer.observe(document.getElementById('root')!,{childList:true,subtree:true});
+  }
+  return()=>{if(frame!==undefined)cancelAnimationFrame(frame);observer?.disconnect();};
+ },[pathname,hash,key]);return null;
+}
 function Frame({children}:{children:ReactNode}){const reduced=useReducedMotion();return <m.div initial={reduced?false:{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{duration:.2}} className="space-y-7">{children}</m.div>;}
 const page=(Page:ComponentType)=><Suspense fallback={<div className="page"><LoadingState/></div>}><Frame><Page/></Frame></Suspense>;
 class AppErrorBoundary extends Component<{children:ReactNode},{failed:boolean}>{
