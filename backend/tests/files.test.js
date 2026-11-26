@@ -8,7 +8,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const db = require('../models');
-const { loginSession } = require('../services/auth');
+const { loginSession } = require('./helpers/session');
 const storage = require('../storage/files');
 const app = require('../app');
 

@@ -8,9 +8,15 @@ module.exports = (req, res, next) => {
   for (const [k,v] of Object.entries(req.query)) {
     if (typeof v !== 'string') return fail(k);
     if (['tutorId','studentId','subjectId','lessonId','limit','offset'].includes(k) && (!int(v) || +v < (k === 'offset' ? 0 : 1))) return fail(k);
+    if (k === 'subjectIds' && (v.length > 600 || !/^\d+(,\d+)*$/.test(v) || v.split(',').length > 50 || v.split(',').some(id => !int(id) || +id < 1))) return fail(k);
+    if (['minPrice','maxPrice'].includes(k) && (!v.trim() || !Number.isFinite(+v) || +v < 0 || +v > Number.MAX_SAFE_INTEGER)) return fail(k);
+    if (k === 'sort' && req.path.startsWith('/tutors') && !['rating','hourlyRate','experienceYears','reviewCount'].includes(v)) return fail(k);
+    if (k === 'order' && !['ASC','DESC'].includes(v.toUpperCase())) return fail(k);
     if (k === 'minRating' && (!v.trim() || !Number.isFinite(+v) || +v < 0 || +v > 5)) return fail(k);
     if (['from','to'].includes(k) && !date(v)) return fail(k);
   }
+  if (req.query.subjectId && req.query.subjectIds) return fail('subjectIds');
+  if (req.query.minPrice !== undefined && req.query.maxPrice !== undefined && +req.query.minPrice > +req.query.maxPrice) return fail('price range');
   if (req.query.from && req.query.to && Date.parse(req.query.from) > Date.parse(req.query.to)) return fail('date range');
   const statuses = req.path.startsWith('/lessons') ? ['planned','done','cancelled'] : req.path.startsWith('/bookings') ? ['pending','accepted','rejected'] : null;
   if (statuses && req.query.status && !statuses.includes(req.query.status)) return fail('status');

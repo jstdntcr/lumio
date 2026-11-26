@@ -43,9 +43,14 @@ exports.create = async (req, res, next) => {
     if (!tutorId)   return res.status(400).json({ error: 'tutorId is required' });
     if (!studentId) return res.status(400).json({ error: 'studentId is required' });
 
-    const booking = await Booking.create({
-      tutorId, studentId, subjectId, message,
-      requestedAt: requestedAt || new Date(),
+    if (requestedAt !== undefined && (!Number.isFinite(Date.parse(requestedAt)) || Date.parse(requestedAt) <= Date.now())) return res.status(400).json({ error: 'Choose a future time' });
+    if (message != null && (typeof message !== 'string' || message.trim().length > 2000)) return res.status(400).json({ error: 'Message must be at most 2000 characters' });
+    const booking = await sequelize.transaction(async transaction => {
+      const tutor = await Tutor.findByPk(tutorId, { transaction, lock: transaction.LOCK.UPDATE });
+      const user = tutor && await tutor.getUser({ transaction });
+      if (!tutor?.isActive || !user?.isActive) throw Object.assign(new Error('Tutor is unavailable'), { status: 400 });
+      if (subjectId && !await tutor.hasSubject(Number(subjectId), { transaction })) throw Object.assign(new Error('Tutor does not teach this subject'), { status: 400 });
+      return Booking.create({ tutorId, studentId, subjectId, message: message?.trim() || null, requestedAt: requestedAt || new Date() }, { transaction });
     });
     const result = await Booking.findByPk(booking.id, { include: BOOKING_INCLUDE });
     await require('../realtime/events').publish('booking:requested', { bookingId: booking.id, tutorId: booking.tutorId, studentId: booking.studentId, status: booking.status, lessonId: booking.lessonId });

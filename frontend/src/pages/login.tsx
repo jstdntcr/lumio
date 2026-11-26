@@ -10,7 +10,9 @@ import { useSession } from '@/features/auth/store';
 import { login } from '@/features/auth/session';
 import { demoAccounts, demoLoginEnabled, demoPassword } from '@/features/auth/demo';
 import { safeReturnPath } from '@/features/auth/guard';
-import { errorMessage } from '@/api/client';
+import { authError } from '@/features/auth/messages';
+import { MfaFlow, SavedRecovery } from '@/features/auth/mfa-flow';
+import { GoogleButton } from '@/features/auth/google-button';
 
 export default function LoginPage() {const {t}=useTranslation();
   const [email, setEmail] = useState('');
@@ -18,10 +20,11 @@ export default function LoginPage() {const {t}=useTranslation();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const status = useSession(s => s.status);
+  const challenge=useSession(s=>s.mfaChallenge),recoveryCodes=useSession(s=>s.recoveryCodes);
   const navigate = useNavigate(), location = useLocation();
   const destination = safeReturnPath((location.state as { from?: unknown } | null)?.from);
 
-  if (status === 'authenticated') return <Navigate to={destination} replace />;
+  if (status === 'authenticated'&&!recoveryCodes) return <Navigate to={destination} replace />;
 
   async function signIn(loginEmail: string, loginPassword: string) {
     if (pending) return;
@@ -30,8 +33,8 @@ export default function LoginPage() {const {t}=useTranslation();
     setEmail(loginEmail);
     setPassword(loginPassword);
     try {
-      await login(loginEmail.trim(), loginPassword);
-      navigate(destination, { replace: true });
+      const result=await login(loginEmail.trim(), loginPassword);
+      if(!('mfaRequired'in result))navigate(destination, { replace: true });
     } catch (e) {
       setError(e);
     } finally {
@@ -44,7 +47,7 @@ export default function LoginPage() {const {t}=useTranslation();
   }
 
   return <div className="page grid items-start gap-7 md:grid-cols-2">
-    <section className="hidden space-y-7 rounded-[2.5rem] bg-secondary p-10 text-secondary-foreground md:block">
+    <section className="hidden space-y-7 rounded-xl bg-secondary p-10 text-secondary-foreground md:block">
       <h1 className="text-4xl leading-tight">{t("Всё для занятий — рядом")}</h1>
       <ul className="space-y-5">
         {[[CalendarDays, t("Расписание без переписок")], [FolderOpen, t("Материалы от преподавателя")], [Users, t("Индивидуально и в группе")]].map(([Icon, label]) => {
@@ -54,6 +57,7 @@ export default function LoginPage() {const {t}=useTranslation();
       </ul>
     </section>
     <Card className="space-y-7">
+      {recoveryCodes?<SavedRecovery destination={destination}/>:challenge?<MfaFlow destination={challenge.returnTo||destination}/>:<>
       <PageHeader title={t("С возвращением")} description={t("Войдите, чтобы открыть занятия и материалы.")} />
       <form onSubmit={submit} className="space-y-5" aria-busy={pending}>
         <div className="field">
@@ -64,10 +68,12 @@ export default function LoginPage() {const {t}=useTranslation();
           <label className="label" htmlFor="password">{t("Пароль")}</label>
           <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} disabled={pending} aria-describedby={error ? 'login-error' : undefined} />
         </div>
-        {error !== null && <p id="login-error" role="alert" className="text-destructive">{errorMessage(error)}</p>}
+        {error !== null && <p id="login-error" role="alert" className="text-destructive">{authError(error)}</p>}
         <Button type="submit" className="w-full" disabled={pending}>{pending ? t("Входим…") : t("Войти")}</Button>
       </form>
-      {demoLoginEnabled && <section aria-label={t("Демо-доступ")} aria-busy={pending} className="space-y-3 rounded-3xl bg-background p-5">
+      <GoogleButton destination={destination} disabled={pending}/>
+      <Link to="/register" state={{from:destination}} className="landing-text-link">{t('auth.createAccount')}</Link>
+      {demoLoginEnabled && <section aria-label={t("Демо-доступ")} aria-busy={pending} className="space-y-3 rounded-xl bg-background p-5">
         <h2 className="text-lg">{t("Демо-доступ")}</h2>
         <p className="text-sm text-muted-foreground">{t("Выберите роль для входа в тестовый аккаунт.")}</p>
         <div className="grid grid-cols-2 gap-2">
@@ -75,6 +81,7 @@ export default function LoginPage() {const {t}=useTranslation();
         </div>
       </section>}
       <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-foreground underline underline-offset-4">{t("На главную")}</Link>
+      </>}
     </Card>
   </div>;
 }

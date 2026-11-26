@@ -15,8 +15,8 @@ export function TutorCard({tutor,heading:Heading='h2'}:{tutor:Tutor;heading?:'h2
   const {t}=useTranslation();const locale=usePreferences(s=>s.locale);
   const [failedPhoto,setFailedPhoto]=useState<string|null>(null);
   const photo=tutor.photoUrl&&safeExternalUrl(tutor.photoUrl);
-  return <Card className="flex h-full min-w-0 flex-col gap-4 border border-border/50 shadow-sm">
-    <div className={Heading==='h3'?'flex items-center gap-3 xl:flex-col xl:items-start':'flex items-center gap-3'}>
+  return <Card className="flex h-full min-w-0 flex-col gap-4 border border-border">
+    <div className="flex items-center gap-3">
       {photo&&failedPhoto!==photo?<img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailedPhoto(photo)} className="size-14 shrink-0 rounded-full object-cover"/>:<Avatar name={tutor.name} className="size-14 text-lg"/>}
       <div className="min-w-0"><Heading className="break-words font-serif text-lg font-extrabold">{tutor.name}</Heading><p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin aria-hidden className="size-3.5 shrink-0"/>{tutor.city||t('Онлайн')}</p></div>
     </div>

@@ -45,6 +45,7 @@ app.use('/api', require('./routes/documentRoutes'));
 
 app.use('/api/materials', require('./routes/uploadRoutes'));
 
+app.get('/api/tutors/options', require('./controllers/tutorController').options);
 app.use('/api', require('./middleware/validate'));
 app.use('/api', require('./middleware/access').authorize);
 

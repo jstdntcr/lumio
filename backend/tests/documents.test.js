@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const db = require('../models');
 const mongo = require('../config/mongo');
 const { Review, ChatMessage } = require('../mongo');
-const { loginSession } = require('../services/auth');
+const { loginSession } = require('./helpers/session');
 const app = require('../app');
 
 test('MongoDB reviews, group chat persistence and per-user read receipts', async () => {

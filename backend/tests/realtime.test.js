@@ -31,7 +31,7 @@ test('Socket.IO group rooms, persisted chat, notifications and targeted WebRTC',
   async function account(role, name) {
     const user = await db.User.create({ email: `ws-${name}-${Date.now()}@example.com`, role, name });
     users.push(user);
-    return { user, session: await auth.loginSession(user.id) };
+    return { user, session: await require('./helpers/session').loginSession(user.id) };
   }
   async function connect(token, extra = {}, fail = false) {
     const socket = client(url, { auth: { token }, transports: ['websocket'], reconnection: false, timeout: 2000, ...extra });
@@ -50,6 +50,7 @@ test('Socket.IO group rooms, persisted chat, notifications and targeted WebRTC',
   try {
     const teacher = await account('tutor','teacher'), a = await account('student','a'), b = await account('student','b'), outsider = await account('student','outsider'), parent = await account('parent','parent'), admin = await account('admin','admin');
     const tutor = await db.Tutor.create({ userId:teacher.user.id,name:'Realtime Tutor' });
+    await tutor.setSubjects([1]);
     const sa = await db.Student.create({userId:a.user.id,name:'A'}), sb = await db.Student.create({userId:b.user.id,name:'B'});
     await db.Student.create({userId:outsider.user.id,name:'Outsider'});
     await sa.setParents([parent.user.id]);

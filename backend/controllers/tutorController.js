@@ -1,6 +1,6 @@
 'use strict';
 const { Op } = require('sequelize');
-const { Tutor, Subject, User, sequelize } = require('../models');
+const { Tutor, Subject, User, Student, Lesson, sequelize } = require('../models');
 const { ids } = require('./relations');
 
 const TUTOR_INCLUDE = [
@@ -11,7 +11,7 @@ const TUTOR_INCLUDE = [
 exports.getAll = async (req, res, next) => {
   try {
     const {
-      search, subjectId, city, minRating,
+      search, subjectId, subjectIds, city, minRating, minPrice, maxPrice,
       sort = 'rating', order = 'DESC',
       limit = 12, offset = 0,
     } = req.query;
@@ -19,7 +19,9 @@ exports.getAll = async (req, res, next) => {
     const where = { isActive: true };
     if (city)      where.city   = { [Op.iLike]: `%${city}%` };
     if (minRating) where.rating = { [Op.gte]: parseFloat(minRating) };
-    if (subjectId) where.id = { [require('sequelize').Op.in]: (await sequelize.models.TutorSubjects.findAll({ where: { subjectId: Number(subjectId) }, attributes: ['tutorId'] })).map(row => row.tutorId) };
+    if (minPrice !== undefined || maxPrice !== undefined) where.hourlyRate = { ...(minPrice !== undefined ? { [Op.gte]: Number(minPrice) } : {}), ...(maxPrice !== undefined ? { [Op.lte]: Number(maxPrice) } : {}) };
+    const selectedSubjects = subjectIds ? subjectIds.split(',').map(Number) : subjectId ? [Number(subjectId)] : [];
+    if (selectedSubjects.length) where.id = { [require('sequelize').Op.in]: (await sequelize.models.TutorSubjects.findAll({ where: { subjectId: selectedSubjects }, attributes: ['tutorId'] })).map(row => row.tutorId) };
     if (search?.trim()) {
       const pattern = { [Op.iLike]: `%${search.trim()}%` };
       const subjects = await Subject.findAll({ where: { name: pattern }, attributes: ['id'] });
@@ -36,7 +38,7 @@ exports.getAll = async (req, res, next) => {
       include: TUTOR_INCLUDE,
       limit: Math.min(Number(limit), 50),
       offset: Number(offset),
-      order:  [[sortField, sortOrder]],
+      order:  [[sortField, sortOrder], ['id', 'ASC']],
       distinct: true,
     });
 
@@ -47,7 +49,7 @@ exports.getAll = async (req, res, next) => {
 exports.getOne = async (req, res, next) => {
   try {
     const tutor = await Tutor.findByPk(req.params.id, { include: TUTOR_INCLUDE });
-    if (!tutor) return res.status(404).json({ error: 'Tutor not found' });
+    if (!tutor || !tutor.isActive) return res.status(404).json({ error: 'Tutor not found' });
     res.json(tutor);
   } catch (err) { next(err); }
 };
@@ -94,5 +96,26 @@ exports.remove = async (req, res, next) => {
     if (!tutor) return res.status(404).json({ error: 'Tutor not found' });
     await tutor.destroy();
     res.status(204).end();
+  } catch (err) { next(err); }
+};
+
+// Public choices are derived from active tutors, rather than a fixed city or price list.
+exports.options = async (_req, res, next) => {
+  try {
+    const where = { isActive: true };
+    const [cities, maxHourlyRate] = await Promise.all([
+      Tutor.findAll({ where, attributes: [[sequelize.fn('DISTINCT', sequelize.col('city')), 'city']], order: [['city', 'ASC']], raw: true }),
+      Tutor.max('hourlyRate', { where }),
+    ]);
+    res.json({ cities: cities.map(row => row.city).filter(city => typeof city === 'string' && city.trim()), maxHourlyRate: maxHourlyRate ?? 0 });
+  } catch (err) { next(err); }
+};
+exports.interaction = async (req, res, next) => {
+  try {
+    const tutor = await Tutor.findByPk(req.params.id);
+    if (!tutor || !tutor.isActive) return res.status(404).json({ error: 'Tutor not found' });
+    const student = req.user.role === 'student' ? await Student.findOne({ where: { userId: req.user.id } }) : null;
+    const completed = student && await Lesson.findOne({ where: { tutorId: tutor.id, status: 'done' }, include: [{ model: Student, as: 'students', where: { id: student.id }, attributes: [] }], attributes: ['id'] });
+    res.json({ studentId: student?.id ?? null, canReview: !!completed, isOwnTutor: req.user.role === 'tutor' && tutor.userId === req.user.id });
   } catch (err) { next(err); }
 };

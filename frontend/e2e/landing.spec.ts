@@ -1,3 +1,4 @@
+import { chooseOption } from './controls';
 import { test, expect, type Page } from '@playwright/test';
 const subjects=[{id:1,name:'Математика',iconName:'calculator'},{id:2,name:'Физика',iconName:'atom'}];
 const tutors=Array.from({length:14},(_,index)=>({id:index+1,name:`Преподаватель ${index+1}`,bio:'Индивидуальный подход к сложным темам.',city:index===13?'Гродно':'Минск',hourlyRate:30,rating:index===0?5:0,reviewCount:index===0?2:0,experienceYears:5,photoUrl:null,subjects:[subjects[index===13?1:0]]}));
@@ -13,6 +14,7 @@ function landingFixture(){
    const json=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    if(url.pathname==='/api/auth/refresh')return json({error:'No session'},401);
    if(url.pathname==='/api/subjects')return failSubjects?json({error:'Unavailable'},503):json(empty?[]:subjects);
+   if(url.pathname==='/api/tutors/options')return json({cities:['Минск','Гродно'],maxHourlyRate:30});
    if(url.pathname==='/api/tutors'){
     if(failTutors)return json({error:'Unavailable'},503);
     const search=url.searchParams.get('search')?.toLowerCase(),city=url.searchParams.get('city')?.toLowerCase(),subjectId=Number(url.searchParams.get('subjectId'));
@@ -27,6 +29,7 @@ function landingFixture(){
  };
 }
 test('landing shows API subjects, four tutors, real totals, prices and reviews',async({page})=>{
+ await page.setViewportSize({width:1920,height:1080});
  const data=landingFixture();await data.install(page);const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/');await expect(page.getByRole('heading',{name:'Найдите своего репетитора'})).toBeVisible();
  await expect(page).toHaveTitle('Найдите своего репетитора — Lumio');
@@ -75,14 +78,88 @@ test('empty results and independent API errors keep the landing usable',async({p
 test('mobile landing has no overflow and RU/EN/BY and currency controls stay synchronized',async({page})=>{
  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:'reduce'});
  await landingFixture().install(page);await page.goto('/');const header=page.getByRole('banner'),footer=page.getByRole('contentinfo');
- await header.getByRole('combobox',{name:'Язык',exact:true}).selectOption('en');await expect(page.getByRole('heading',{name:'Find your tutor',exact:true})).toBeVisible();
- await expect(footer.getByRole('combobox',{name:'Language',exact:true})).toHaveValue('en');
- await footer.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
- await expect(header.getByRole('combobox',{name:'Currency',exact:true})).toHaveValue('EUR');
+ await chooseOption(header.getByRole('combobox',{name:'Язык',exact:true}),'en');await expect(page.getByRole('heading',{name:'Find your tutor',exact:true})).toBeVisible();
+ await expect(footer.getByRole('combobox',{name:'Language',exact:true})).toHaveAttribute('data-value','en');
+ await chooseOption(footer.getByRole('combobox',{name:'Currency',exact:true}),'EUR');
+ await expect(header.getByRole('combobox',{name:'Currency',exact:true})).toHaveAttribute('data-value','EUR');
  await expect(page.getByRole('region',{name:'Meet your tutors'}).getByText(/EUR\s+8\.40 \/ hour/)).toHaveCount(4);
- await header.getByRole('combobox',{name:'Language',exact:true}).selectOption('be');await expect(page.getByRole('heading',{name:'Знайдзіце свайго рэпетытара'})).toBeVisible();
+ await chooseOption(header.getByRole('combobox',{name:'Language',exact:true}),'be');await expect(page.getByRole('heading',{name:'Знайдзіце свайго рэпетытара'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Як гэта працуе',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await page.screenshot({path:test.info().outputPath('landing-mobile.png'),fullPage:true});
  await header.getByRole('link',{name:'Увайсці',exact:true}).click();await expect(page.getByRole('heading',{name:'З вяртаннем'})).toBeVisible();
+});
+
+const railSubjects=['Программирование','Математика','Английский язык','Белорусский язык','Физика','Химия','Биология','История','География'].map((name,index)=>({id:index+1,name,iconName:'book'}));
+for(const reducedMotion of ['no-preference','reduce'] as const)test(`page transitions keep navigation, anchors and shared header working (${reducedMotion})`,async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await page.emulateMedia({reducedMotion});
+ await landingFixture().install(page);await page.goto('/');
+ const header=await page.getByRole('banner').elementHandle();
+ await page.getByRole('banner').getByRole('link',{name:'Начать',exact:true}).click();
+ await expect(page).toHaveURL(/\/register$/);await expect(page.getByRole('heading',{name:'Начнём учиться вместе',exact:true})).toBeVisible();
+ await expect(page.locator('.route-page')).toHaveCount(1);
+ await expect(page.locator('.route-page')).toHaveCSS('opacity','1');
+ await expect(page.locator('.route-page')).toHaveCSS('transform','none');
+ expect(await header!.evaluate(node=>node===document.querySelector('header'))).toBe(true);
+ const registration=await page.locator('.route-page').elementHandle();
+ await page.getByRole('link',{name:'Уже есть аккаунт? Войти',exact:true}).click();
+ await expect(page).toHaveURL(/\/login$/);await expect(page.getByRole('heading',{name:'С возвращением',exact:true})).toBeVisible();
+ expect(await registration!.evaluate(node=>node.isConnected)).toBe(false);
+ await page.goBack();await expect(page.getByRole('heading',{name:'Начнём учиться вместе',exact:true})).toBeVisible();
+ await page.getByRole('banner').getByRole('link',{name:'Цены',exact:true}).click();
+ const pricing=page.getByRole('region',{name:'Ваш формат. Ваш бюджет.'});
+ await expect(pricing).toBeInViewport();await expect(pricing).toBeFocused();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+async function installRail(page:Page){
+ await landingFixture().install(page);
+ await page.route('**/api/subjects',route=>route.fulfill({json:railSubjects}));
+ await page.goto('/');
+ const rail=page.getByRole('list',{name:'Выберите свой предмет'});
+ await rail.scrollIntoViewIfNeeded();await page.mouse.move(0,0);
+ return rail;
+}
+test('subject marquee moves right across the viewport, pauses and supports manual navigation',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const rail=await installRail(page),track=page.locator('.rail-track');
+ const position=()=>track.evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node).transform).m41);
+ const initial=await position();await expect.poll(position).toBeGreaterThan(initial+8);
+ const bounds=await page.locator('.rail-viewport').boundingBox();
+ expect(Math.abs(bounds!.x)).toBeLessThan(1);expect(bounds!.width).toBe(1280);
+ await page.locator('.rail-viewport').hover();const hovered=await position();await page.waitForTimeout(350);
+ expect(Math.abs(await position()-hovered)).toBeLessThanOrEqual(1);
+ await page.getByRole('button',{name:'Листать вперёд',exact:true}).click();
+ expect(Math.abs(await position()-hovered)).toBeGreaterThan(100);
+ await rail.getByRole('link').first().focus();await page.mouse.move(0,0);
+ await expect(rail.getByRole('link').first()).toBeInViewport();
+ const focused=await position();await page.waitForTimeout(350);expect(Math.abs(await position()-focused)).toBeLessThanOrEqual(1);
+ await page.getByRole('button',{name:'Остановить автопрокрутку'}).click();
+ await page.getByRole('heading',{name:'Выберите свой предмет'}).click();await page.mouse.move(0,0);
+ await expect.poll(()=>track.evaluate(node=>node.getAnimations()[0]?.playState)).toBe('paused');
+ const paused=await position();await page.waitForTimeout(350);expect(Math.abs(await position()-paused)).toBeLessThanOrEqual(1);
+ await expect(page.getByRole('button',{name:'Продолжить автопрокрутку'})).toBeVisible();
+ // The loop stays linear across its boundary; duplicate cards retain usable links.
+ await track.evaluate(node=>{const animation=node.getAnimations()[0];animation.currentTime=Number(animation.effect!.getTiming().duration)/2;});
+ await page.locator('.rail-copy').first().getByText('География',{exact:true}).click();
+ await expect(page).toHaveURL(/subjectId=9/);
+ await page.goBack();await expect(page.getByRole('heading',{name:'Выберите свой предмет'})).toBeVisible();
+ const background=page.locator('.ambient-background svg');
+ const before=await background.evaluate(node=>getComputedStyle(node).transform);
+ await page.evaluate(()=>window.scrollBy(0,600));
+ await expect.poll(()=>background.evaluate(node=>getComputedStyle(node).transform)).not.toBe(before);
+ await page.screenshot({path:test.info().outputPath('ambient-desktop.png'),fullPage:true});
+});
+test('subject rail respects reduced motion and long names fit on mobile',async({page})=>{
+ await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:'reduce'});
+ const rail=await installRail(page),viewport=page.locator('.rail-viewport'),initial=await viewport.evaluate(node=>node.scrollLeft);
+ await page.waitForTimeout(400);expect(await viewport.evaluate(node=>node.scrollLeft)).toBe(initial);
+ await expect(page.getByRole('button',{name:'Остановить автопрокрутку'})).toHaveCount(0);
+ const text=rail.getByText('Программирование',{exact:true});
+ expect(await text.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+ const link=rail.getByRole('link',{name:'Программирование',exact:true});
+ expect(await link.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+ await page.getByRole('button',{name:'Листать вперёд',exact:true}).click();
+ expect(await viewport.evaluate(node=>node.scrollLeft)).toBeGreaterThan(initial);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:test.info().outputPath('ambient-mobile.png'),fullPage:true});
 });

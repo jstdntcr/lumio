@@ -1,7 +1,7 @@
 export type Role = 'student' | 'tutor' | 'parent' | 'admin';
 export type Locale = 'ru' | 'en' | 'be';
 export type Currency = 'BYN' | 'USD' | 'RUB' | 'EUR';
-export interface User { id: number; email: string; name: string | null; avatarUrl: string | null; role: Role; locale: Locale; currency: Currency }
+export interface User { id: number; email: string; name: string | null; avatarUrl: string | null; role: Role; locale: Locale; currency: Currency; mfaEnabled?:boolean; mfaRequired?:boolean }
 export interface Session { user: User; accessToken: string; expiresIn: number }
 export interface Page<T> { items: T[]; total: number; limit: number; offset: number }
 export interface Subject { id: number; name: string; iconName: string | null }
@@ -11,6 +11,18 @@ export interface Lesson { id: number; topic: string; scheduledAt: string; durati
 export interface Material { id: number; title: string; description: string | null; type: 'file' | 'link' | 'video'; fileUrl: string; fileName: string | null; fileSize: number | null; tutor: Person | null; subject: Subject | null; lessons: Pick<Lesson, 'id' | 'topic'>[] }
 export interface ApiErrorBody { error?: string; details?: { field: string; message: string }[] }
 
-export interface Review { _id:string; authorName:string; rating:number; comment:string; createdAt:string }
-export interface ReviewPage { items:Review[]; nextCursor:string|null }
-export interface TutorFilters { search?:string; city?:string; subjectId?:number }
+export interface Review { authorId:number; likes:{userId:number}[]; replies:ReviewReply[]; _id:string; authorName:string; rating:number; comment:string; createdAt:string }
+export interface ReviewPage { items:Review[]; nextCursor:string|null; rating?:number; reviewCount?:number }
+export interface TutorFilters { search?:string; city?:string; subjectId?:number; subjectIds?:string; minPrice?:number; maxPrice?:number; minRating?:number; sort?:string; order?:string }
+export interface TutorOptions { cities:string[]; maxHourlyRate:number }
+export interface TutorInteraction { studentId:number|null; canReview:boolean; isOwnTutor:boolean }
+export interface Booking { id:number; tutorId:number; studentId:number; subjectId:number|null; requestedAt:string; message:string|null; status:'pending'|'accepted'|'rejected'; lessonId:number|null; tutor:Person|null; subject:Subject|null }
+export interface BookingDraft { tutorId:number; studentId:number; subjectId:number; requestedAt:string; message:string }
+export type ReviewSort='newest'|'oldest'|'highest'|'lowest';
+export interface ReviewReply { _id:string; authorId:number; authorName:string; text:string; createdAt:string }
+
+export interface MfaChallenge { mfaRequired:true; challengeToken:string; setupRequired:boolean; expiresIn:number; returnTo?:string }
+export interface AuthSession extends Session { recoveryCodes?:string[]; returnTo?:string }
+export type AuthResult=AuthSession|MfaChallenge;
+export interface AuthConfig { googleAvailable:boolean; googleStartUrl:string|null; mfaRoles:Role[] }
+export interface Registration { role:Exclude<Role,'admin'>; name:string; email:string; password:string; locale:Locale; currency:Currency; city?:string; subjectIds?:number[]; grade?:number; goal?:string }

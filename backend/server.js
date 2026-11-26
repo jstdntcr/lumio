@@ -22,6 +22,7 @@ async function stop(code = 0) {
 async function start() {
   try {
     require('./config/auth')();
+    require('./config/mfa').encryptionKey();
     await db.sequelize.authenticate();
     await require('./storage/files').init();
     await require('./scripts/prune-storage').prune();

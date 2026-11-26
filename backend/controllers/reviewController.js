@@ -20,7 +20,16 @@ async function review(req) {
 exports.list = v.run(async (req, res) => {
   const t = await tutor(req);
   const { limit, before } = v.page(req.query);
-  const rows = await Review.find({ tutorId: t.id, ...(before ? { _id: { $lt: before } } : {}) }).sort({ _id: -1 }).limit(limit + 1).lean();
+  const sort = req.query.sort || 'newest';
+  if (!['newest','oldest','highest','lowest'].includes(sort)) throw fail('Invalid review sort', 400);
+  let cursor = before ? { _id: { [sort === 'oldest' ? '$gt' : '$lt']: before } } : {};
+  if (before && ['highest','lowest'].includes(sort)) {
+    const pivot = await Review.findOne({ _id: before, tutorId: t.id }).lean();
+    if (!pivot) throw fail('Review cursor no longer exists', 400);
+    cursor = { $or: [{ rating: { [sort === 'highest' ? '$lt' : '$gt']: pivot.rating } }, { rating: pivot.rating, _id: { $lt: before } }] };
+  }
+  const order = sort === 'oldest' ? { _id: 1 } : sort === 'highest' ? { rating: -1, _id: -1 } : sort === 'lowest' ? { rating: 1, _id: -1 } : { _id: -1 };
+  const rows = await Review.find({ tutorId: t.id, ...cursor }).sort(order).limit(limit + 1).lean();
   const more = rows.length > limit;
   const items = rows.slice(0, limit);
   res.json({ items, nextCursor: more ? String(items[items.length - 1]._id) : null, ...await reviews.stats(t.id) });
@@ -79,4 +88,10 @@ exports.removeReply = v.run(async (req, res) => {
   if (req.user.role !== 'admin' && reply.authorId !== req.user.id) throw fail('Forbidden', 403);
   await Review.updateOne({ _id: item.id }, { $pull: { replies: { _id: reply._id } } });
   res.status(204).end();
+});
+
+exports.mine = v.run(async (req, res) => {
+  const t = await tutor(req);
+  if (req.user.role !== 'student') throw fail('Only students have a student review', 403);
+  res.json(await Review.findOne({ tutorId: t.id, authorId: req.user.id }).lean());
 });

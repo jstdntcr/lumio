@@ -10,7 +10,7 @@ const db = require('../models');
 
 test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
   assert.match(process.env.DATABASE_URL || '', /stage01|test/, 'Use a disposable test database');
-  const session = await require('../services/auth').loginSession(1);
+  const session = await require('./helpers/session').loginSession(1);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -54,7 +54,7 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
     const payload = { tutorId: tutor.id, studentId: student.id, subjectId: subject.id };
     await call('/api/lessons', 'POST', { ...payload, topic: 'Invalid', scheduledAt: 'oops' }, 400);
     await call('/api/lessons', 'POST', { ...payload, studentId: 999999, topic: 'FK', scheduledAt: new Date().toISOString() }, 400);
-    const booking = await call('/api/bookings', 'POST', { ...payload, requestedAt: new Date().toISOString() }, 201);
+    const booking = await call('/api/bookings', 'POST', { ...payload, requestedAt: new Date(Date.now()+3600000).toISOString() }, 201);
     created.push(['bookings',booking.id]);
     assert.equal(booking.subject.id, subject.id);
     await call(`/api/bookings/${booking.id}/status`, 'PATCH', { status: 'accepted' }, 400);

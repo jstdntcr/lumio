@@ -11,4 +11,4 @@ export function RequireSession({roles}:{roles?:Role[]}){
   if(roles&&!roles.includes(user.role))return <Navigate to="/forbidden" replace/>;
   return <Outlet/>;
 }
-export function safeReturnPath(value:unknown){return typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')&&!value.includes('\\')&&!/^\/(login|register)(\/|\?|#|$)/.test(value)?value:'/dashboard';}
+export function safeReturnPath(value:unknown){return typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')&&!value.includes('\\')&&!/^\/(login|register|auth)(\/|\?|#|$)/.test(value)?value:'/dashboard';}

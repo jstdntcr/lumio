@@ -28,7 +28,11 @@ test('Authentication, OAuth, token rotation and resource ownership', async () =>
     return { data, response, cookie: response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
   }
   const register = async role => {
-    const result = await call('/api/auth/register', { method: 'POST', body: { email: `${prefix}-${role}@example.com`, password: 'password123', name: role, role } }, 201);
+    let result = await call('/api/auth/register', { method: 'POST', body: { email: `${prefix}-${role}@example.com`, password: 'password123', name: role, role, ...(role === 'tutor' ? { subjectIds: [1] } : {}) } }, role === 'tutor' ? 202 : 201);
+    if(result.data.mfaRequired){
+      const challengeToken=result.data.challengeToken;const setup=await call('/api/auth/mfa/setup',{method:'POST',body:{challengeToken}});
+      const OTPAuth=require('otpauth');result=await call('/api/auth/mfa/verify',{method:'POST',body:{challengeToken,code:new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(setup.data.secret),digits:6,period:30}).generate()}});
+    }
     userIds.push(result.data.user.id);
     assert(!JSON.stringify(result.data).includes('passwordHash'));
     assert(!JSON.stringify(result.data).includes('refreshToken'));
@@ -36,7 +40,7 @@ test('Authentication, OAuth, token rotation and resource ownership', async () =>
     return result;
   };
   try {
-    const admin = await sessionService.loginSession(1);
+    const admin = await require('./helpers/session').loginSession(1);
     await call('/api/tutors');
     await call('/api/subjects');
     await call('/api/lessons', {}, 401);
