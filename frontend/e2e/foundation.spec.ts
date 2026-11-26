@@ -19,6 +19,8 @@ function fixture(userRole='student',authenticated=false,preferences={locale:'ru'
    if(path==='/api/subjects')return json([{id:1,name:'Математика',iconName:'calculator'}]);
    if(path==='/api/tutors/1/reviews')return json({items:[],nextCursor:null});
    if(!signedIn||req.headers().authorization!=='Bearer test-access-token')return json({error:'Unauthorized'},401);
+   if(path==='/api/profile'&&req.method()==='GET')return json({user,student:userRole==='student'?{id:1,name:user.name,grade:null,goal:null,phone:null}:null,tutor:userRole==='tutor'?{...tutor,userId:user.id,phone:null}:null});
+   if(path==='/api/dashboard')return json({tutor:userRole==='tutor'?{...tutor,userId:user.id,phone:null}:null,children:userRole==='parent'?[{id:1,name:'Анна',grade:9,completedMonth:0}]:[],students:[{id:1,name:'Анна'},{id:2,name:'Борис'}],tutors:[tutor],upcoming:[lesson],week:{items:[],total:0},bookings:[],bookingTotal:0,stats:{completedMonth:0,lessonsMonth:1,pendingBookings:0,students:2,rating:4.5}});
    if(path==='/api/profile'&&req.method()==='PATCH'){if(failProfile)return json({error:'Unavailable'},503);Object.assign(user,req.postDataJSON());return json(user);}
    if(path==='/api/tutors/1/interaction')return json({studentId:userRole==='student'?1:null,canReview:false,isOwnTutor:userRole==='tutor'});
    if(path==='/api/tutors/1/reviews/mine')return json(null);

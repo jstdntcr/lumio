@@ -31,7 +31,8 @@ function fixture({enrolled=false,google=false,errorGoogle=false}:{enrolled?:bool
   if(path==='/api/auth/mfa/recover'){setupRequired=true;signedIn=false;return json(pending());}
   if(path==='/api/auth/mfa/recovery-codes')return json({recoveryCodes:codes});
   if(path==='/api/auth/logout'){signedIn=false;return route.fulfill({status:204});}
-  if(path==='/api/profile'){Object.assign(user,req.postDataJSON());return json(session().user);}
+  if(path==='/api/profile'){if(req.method()==='GET')return json({user:session().user,student:null,tutor:null});Object.assign(user,req.postDataJSON());return json(session().user);}
+  if(path==='/api/dashboard')return json({tutor:null,children:[],students:[],tutors:[],upcoming:[],week:{items:[],total:0},bookings:[],bookingTotal:0,stats:{completedMonth:0,lessonsMonth:0,pendingBookings:0,students:0,rating:null}});
   if(path==='/api/subjects')return json([{id:1,name:'Математика',iconName:'calculator'},{id:2,name:'Физика',iconName:'atom'}]);
   if(path==='/api/tutors/options')return json({cities:['Минск'],maxHourlyRate:30});
   if(path==='/api/materials')return json([]);

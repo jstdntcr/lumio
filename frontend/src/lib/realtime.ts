@@ -19,7 +19,7 @@ export function useRealtime(){
     socket.on('connect',()=>setConnected(true));
     socket.on('disconnect',reason=>{setConnected(false);if(reason==='io server disconnect')void refresh();});
     socket.on('connect_error',error=>{setConnected(false);if(error.data?.status===401)void refresh();});
-    const invalidate=()=>{void queryClient.invalidateQueries({queryKey:['private','lessons']});};
+    const invalidate=()=>{for(const key of ['dashboard','lessons','bookings'])void queryClient.invalidateQueries({queryKey:['private',key]});};
     socket.on('booking:updated',invalidate);socket.on('booking:requested',invalidate);
     return()=>{active=false;socket.removeAllListeners();socket.disconnect();setConnected(false);};
   },[token]);

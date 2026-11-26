@@ -31,7 +31,7 @@ exports.getAll = async (req, res, next) => {
       include: LESSON_INCLUDE,
       limit: Math.min(Number(limit), 100),
       offset: Number(offset),
-      order:  [['scheduledAt', 'ASC']],
+      order:  [['scheduledAt', req.query.order?.toUpperCase()==='DESC'?'DESC':'ASC'], ['id','ASC']],
       distinct: true,
     });
 

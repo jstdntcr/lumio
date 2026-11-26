@@ -1,13 +1,25 @@
 import { CanceledError } from 'axios';
 import { useSession } from '@/features/auth/store';
 import { api } from './client';
-import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft } from './types';
+import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft } from './types';
 async function write<T>(operation:()=>Promise<{data:T}>){
   const epoch=useSession.getState().epoch;const {data}=await operation();
   if(useSession.getState().epoch!==epoch)throw new CanceledError('Session changed');
   return data;
 }
 export const resources={
+  dashboard:async(params:Record<string,string>,signal?:AbortSignal)=>(await api.get<Dashboard>('/dashboard',{params,signal})).data,
+  profile:async(signal?:AbortSignal)=>(await api.get<Profile>('/profile',{signal})).data,
+  updateProfile:(body:unknown)=>write(()=>api.patch<User>('/profile',body)),
+  createLesson:(body:LessonDraft)=>write(()=>api.post<Lesson>('/lessons',body)),
+  updateLesson:(id:number,body:Omit<LessonDraft,'tutorId'>)=>write(()=>api.put<Lesson>(`/lessons/${id}`,body)),
+  lessonStatus:(id:number,status:Lesson['status'])=>write(()=>api.patch(`/lessons/${id}/status`,{status})),
+  bookings:async(signal?:AbortSignal)=>(await api.get<Booking[]>('/bookings',{signal})).data,
+  bookingStatus:(id:number,body:{status:'accepted'|'rejected';topic?:string;scheduledAt?:string;durationMinutes?:number;lessonId?:number})=>write(()=>api.patch(`/bookings/${id}/status`,body)),
+  createMaterial:(body:MaterialDraft)=>write(()=>api.post<Material>('/materials',body)),
+  uploadMaterial:(body:FormData)=>write(()=>api.post<Material>('/materials/upload',body,{timeout:120000})),
+  updateMaterial:(id:number,body:{lessonIds:number[]})=>write(()=>api.put<Material>(`/materials/${id}`,body)),
+  deleteMaterial:(id:number)=>write(()=>api.delete(`/materials/${id}`)),
   tutorOptions:async(signal?:AbortSignal)=>(await api.get<TutorOptions>('/tutors/options',{signal})).data,
   interaction:async(id:number,signal?:AbortSignal)=>(await api.get<TutorInteraction>(`/tutors/${id}/interaction`,{signal})).data,
   ownReview:async(id:number,signal?:AbortSignal)=>(await api.get<Review|null>(`/tutors/${id}/reviews/mine`,{signal})).data,
@@ -22,7 +34,7 @@ export const resources={
   featuredTutors:async(signal?:AbortSignal)=>(await api.get<Page<Tutor>>('/tutors',{params:{limit:4,offset:0,sort:'rating',order:'DESC'},signal})).data,
   reviews:async(id:number,limit=3,signal?:AbortSignal,before?:string,sort:ReviewSort='newest')=>(await api.get<ReviewPage>(`/tutors/${id}/reviews`,{params:{limit,before,sort},signal})).data,
   tutor:async(id:number,signal?:AbortSignal)=>(await api.get<Tutor>(`/tutors/${id}`,{signal})).data,
-  lessons:async(offset=0,signal?:AbortSignal)=>(await api.get<Page<Lesson>>('/lessons',{params:{limit:12,offset},signal})).data,
+  lessons:async(offset=0,signal?:AbortSignal,filters:LessonFilters={})=>(await api.get<Page<Lesson>>('/lessons',{params:{limit:12,offset,...filters},signal})).data,
   lesson:async(id:number,signal?:AbortSignal)=>(await api.get<Lesson>(`/lessons/${id}`,{signal})).data,
   materials:async(signal?:AbortSignal)=>(await api.get<Material[]>('/materials',{signal})).data,
   subjects:async(signal?:AbortSignal)=>(await api.get<Subject[]>('/subjects',{signal})).data,

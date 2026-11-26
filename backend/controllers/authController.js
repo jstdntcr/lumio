@@ -54,14 +54,3 @@ exports.logout = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 exports.me = (req, res) => res.json(auth.safeUser(req.user));
-exports.profile = async (req, res, next) => {
-  try {
-    const { locale, currency } = req.body;
-    if ((locale !== undefined && !['ru','en','be'].includes(locale)) || (currency !== undefined && !['BYN','USD','RUB','EUR'].includes(currency))) throw auth.fail('Invalid locale or currency', 400);
-    const updates = {};
-    if (locale !== undefined) updates.locale = locale;
-    if (currency !== undefined) updates.currency = currency;
-    await req.user.update(updates);
-    res.json(auth.safeUser(req.user));
-  } catch (e) { next(e); }
-};

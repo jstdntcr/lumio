@@ -130,7 +130,7 @@ test('subject marquee moves right across the viewport, pauses and supports manua
  expect(Math.abs(await position()-hovered)).toBeLessThanOrEqual(1);
  await page.getByRole('button',{name:'Листать вперёд',exact:true}).click();
  expect(Math.abs(await position()-hovered)).toBeGreaterThan(100);
- await rail.getByRole('link').first().focus();await page.mouse.move(0,0);
+ await page.keyboard.press('Tab');await rail.getByRole('link').first().focus();await page.mouse.move(0,0);
  await expect(rail.getByRole('link').first()).toBeInViewport();
  const focused=await position();await page.waitForTimeout(350);expect(Math.abs(await position()-focused)).toBeLessThanOrEqual(1);
  await page.getByRole('button',{name:'Остановить автопрокрутку'}).click();

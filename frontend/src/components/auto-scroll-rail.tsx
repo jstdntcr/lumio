@@ -46,7 +46,7 @@ export function AutoScrollRail({label,children}:{label:string;children:(duplicat
   const copies=cycle?Math.max(2,Math.ceil(width/cycle)+1):2;
   return <div ref={outer} className="auto-scroll-rail" style={{width:width||'100%'}} onPointerEnter={event=>{if(event.pointerType==='mouse')setHovered(true);}} onPointerLeave={()=>setHovered(false)} onFocusCapture={event=>{
     setFocused(true);
-    if(!reduced&&event.target.closest('.rail-primary')){
+    if(!reduced&&event.target.closest('.rail-primary')&&event.target.matches(':focus-visible')){
       setKeyboard(true);const target=event.target;
       requestAnimationFrame(()=>{target.scrollIntoView({block:'nearest',inline:'nearest'});});
     }
