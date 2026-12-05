@@ -35,7 +35,7 @@ test('Different accounts in shared browser tabs keep independent refresh, logout
    const {chromium,expect}=require('../../frontend/node_modules/@playwright/test'),{spawn}=require('node:child_process'),path=require('node:path');
    const portServer=createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
    const front=`http://127.0.0.1:${port}`,canonical=`http://localhost:${port}`;process.env.CLIENT_URL=canonical;process.env.GOOGLE_CALLBACK_URL=canonical+'/api/auth/google/callback';
-   vite=spawn(process.execPath,[path.resolve(__dirname,'../../frontend/node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:path.resolve(__dirname,'../../frontend'),env:{...process.env,DEV_API_TARGET:base},stdio:'ignore'});
+   vite=spawn(process.execPath,[path.resolve(__dirname,'../../frontend/node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:path.resolve(__dirname,'../../frontend'),env:{...process.env,DEV_API_TARGET:base,LUMIO_VITE_CACHE_DIR:`.cache/vite-tabs-${port}`},stdio:'ignore'});
    for(let attempt=0;;attempt++){try{if((await fetch(front)).ok)break;}catch{}if(attempt>100)throw Error('Vite did not start');await sleep(100);}
    browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/google-chrome',headless:true});const context=await browser.newContext({locale:'ru-RU',viewport:{width:1440,height:1000}}),errors=[];
    context.on('page',page=>page.on('pageerror',error=>errors.push(error.message)));

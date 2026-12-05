@@ -50,7 +50,7 @@ test('Stage 11: explicit media membership, read-only observers, live material ev
    storageDirectory=await fs.mkdtemp(path.join(os.tmpdir(),'lumio-stage11-files-'));process.env.UPLOAD_DIR=storageDirectory;
    const portServer=createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
    process.env.CLIENT_URL=`http://127.0.0.1:${port}`;
-   let viteLog='';vite=spawn(process.execPath,[path.resolve(__dirname,'../../frontend/node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:path.resolve(__dirname,'../../frontend'),env:{...process.env,DEV_API_TARGET:base},stdio:['ignore','pipe','pipe']});vite.stdout.on('data',chunk=>{viteLog+=chunk;});vite.stderr.on('data',chunk=>{viteLog+=chunk;});
+   let viteLog='';vite=spawn(process.execPath,[path.resolve(__dirname,'../../frontend/node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:path.resolve(__dirname,'../../frontend'),env:{...process.env,DEV_API_TARGET:base,LUMIO_VITE_CACHE_DIR:`.cache/vite-rtc-${port}`},stdio:['ignore','pipe','pipe']});vite.stdout.on('data',chunk=>{viteLog+=chunk;});vite.stderr.on('data',chunk=>{viteLog+=chunk;});
    await until(async()=>{try{return(await fetch(process.env.CLIENT_URL)).ok;}catch{return false;}},'Vite did not start: '+viteLog);
    browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/google-chrome',headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
    const errors=[];
