@@ -60,7 +60,7 @@ export class LessonRoomClient {
   const deleted=(data:{lessonId:number;messageId:string})=>{if(data.lessonId===this.lessonId)this.update({deleted:[...this.state.deleted,data.messageId],messages:this.state.messages.filter(message=>message._id!==data.messageId)});};
   const media=(data:RoomPeer&{lessonId:number})=>{if(data.lessonId===this.lessonId&&data.media){this.peerMedia.set(data.peerId,data.media);this.peers.get(data.peerId)?.media(data.media);}};
   const revoked=(data:{lessonId:number})=>{if(data.lessonId===this.lessonId)this.revoked();};
-  const updated=(data:{lessonId:number;status:string})=>{if(data.lessonId!==this.lessonId)return;if(data.status!=='planned'){this.stopMedia();this.update({canPublish:false});}void queryClient.invalidateQueries({queryKey:['private','lesson',this.lessonId]});};
+  const updated=(data:{lessonId:number;status:string})=>{if(data.lessonId!==this.lessonId)return;if(data.status!=='planned'){this.stopMedia();this.update({canPublish:false});}else if(!this.state.canPublish&&['student','tutor'].includes(this.user.role))void this.join();void queryClient.invalidateQueries({queryKey:['private','lesson',this.lessonId]});};
   const materials=(data:{lessonId:number})=>{if(data.lessonId===this.lessonId)void queryClient.invalidateQueries({queryKey:['private','materials','lesson',this.lessonId]});};
   const handlers:{[event:string]:(...args:any[])=>void}={connect,disconnect,'webrtc:peer-joined':peerJoined,'webrtc:peer-left':peerLeft,'webrtc:signal':signal,'webrtc:media-state':media,'chat:message':message,'chat:read':read,'chat:deleted':deleted,'lesson:access-revoked':revoked,'lesson:updated':updated,'lesson:materials-updated':materials};
   for(const [event,handler]of Object.entries(handlers))socket.on(event,handler);
