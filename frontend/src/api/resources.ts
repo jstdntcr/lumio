@@ -1,13 +1,17 @@
 import { CanceledError } from 'axios';
 import { useSession } from '@/features/auth/store';
 import { api } from './client';
-import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft } from './types';
+import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft, MessagePage, ChatMessage, RtcConfig } from './types';
 async function write<T>(operation:()=>Promise<{data:T}>){
   const epoch=useSession.getState().epoch;const {data}=await operation();
   if(useSession.getState().epoch!==epoch)throw new CanceledError('Session changed');
   return data;
 }
 export const resources={
+  rtcConfig:async(id:number,signal?:AbortSignal)=>(await api.get<RtcConfig>(`/lessons/${id}/rtc-config`,{signal})).data,
+  messages:async(id:number,signal?:AbortSignal,before?:string)=>(await api.get<MessagePage>(`/lessons/${id}/messages`,{params:{limit:50,before},signal})).data,
+  sendMessage:(id:number,text:string,clientMessageId:string)=>write(()=>api.post<ChatMessage>(`/lessons/${id}/messages`,{text,clientMessageId})),
+  readMessage:(id:number,messageId:string)=>write(()=>api.put<ChatMessage>(`/lessons/${id}/messages/${messageId}/read`,{})),
   dashboard:async(params:Record<string,string>,signal?:AbortSignal)=>(await api.get<Dashboard>('/dashboard',{params,signal})).data,
   profile:async(signal?:AbortSignal)=>(await api.get<Profile>('/profile',{signal})).data,
   updateProfile:(body:unknown)=>write(()=>api.patch<User>('/profile',body)),
@@ -36,7 +40,7 @@ export const resources={
   tutor:async(id:number,signal?:AbortSignal)=>(await api.get<Tutor>(`/tutors/${id}`,{signal})).data,
   lessons:async(offset=0,signal?:AbortSignal,filters:LessonFilters={})=>(await api.get<Page<Lesson>>('/lessons',{params:{limit:12,offset,...filters},signal})).data,
   lesson:async(id:number,signal?:AbortSignal)=>(await api.get<Lesson>(`/lessons/${id}`,{signal})).data,
-  materials:async(signal?:AbortSignal)=>(await api.get<Material[]>('/materials',{signal})).data,
+  materials:async(signal?:AbortSignal,filters:{lessonId?:number}={})=>(await api.get<Material[]>('/materials',{params:filters,signal})).data,
   subjects:async(signal?:AbortSignal)=>(await api.get<Subject[]>('/subjects',{signal})).data,
 };
 export async function downloadMaterial(material:Material){

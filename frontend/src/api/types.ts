@@ -34,3 +34,9 @@ export interface Dashboard {tutor:OwnTutor|null;children:(StudentProfile&{comple
 export interface LessonFilters {status?:Lesson['status'];from?:string;to?:string;order?:'ASC'|'DESC';studentId?:number;tutorId?:number;limit?:number}
 export interface LessonDraft {tutorId:number;studentIds:number[];subjectId:number|null;topic:string;scheduledAt:string;durationMinutes:number;notes:string}
 export interface MaterialDraft {title:string;description:string;tutorId:number;subjectId:number|null;lessonIds:number[];type:'link'|'video';fileUrl:string}
+
+export interface ChatMessage {_id:string;lessonId:number;senderId:number;senderRole:'student'|'tutor';senderName:string;text:string;clientMessageId?:string;readBy:{userId:number;readAt:string}[];createdAt:string;updatedAt:string}
+export interface MessagePage {items:ChatMessage[];nextCursor:string|null}
+export interface RtcConfig {iceServers:RTCIceServer[];turnConfigured:boolean;expiresAt:number}
+export interface MediaState {microphone:boolean;camera:boolean;sharing:boolean}
+export interface RoomPeer {peerId:string;userId:number;role:'student'|'tutor';name:string;media?:MediaState}

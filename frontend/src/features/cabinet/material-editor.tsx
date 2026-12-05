@@ -2,7 +2,7 @@ import { useRef,useState,type FormEvent } from 'react';
 import { useMutation,useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import type { Material,OwnTutor } from '@/api/types';
+import type { Material,OwnTutor,Lesson } from '@/api/types';
 import { resources } from '@/api/resources';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -13,11 +13,11 @@ import { Dialog,DialogContent,DialogDescription,DialogTitle } from '@/components
 import { ErrorState,LoadingState } from '@/components/states';
 import { dateTime } from '@/lib/utils';
 import { refreshCabinet } from './queries';
-export function MaterialEditor({tutor,material,onClose}:{tutor:OwnTutor;material?:Material;onClose:()=>void}){
+export function MaterialEditor({tutor,material,initialLesson,onClose}:{tutor:OwnTutor;material?:Material;initialLesson?:Lesson;onClose:()=>void}){
  const {t}=useTranslation(),lock=useRef(false);
- const [type,setType]=useState('file'),[file,setFile]=useState<File|null>(null),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[url,setUrl]=useState(''),[subject,setSubject]=useState(''),[ids,setIds]=useState(material?.lessons.map(lesson=>lesson.id)||[]),[validation,setValidation]=useState('');
+ const [type,setType]=useState('file'),[file,setFile]=useState<File|null>(null),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[url,setUrl]=useState(''),[subject,setSubject]=useState(''),[ids,setIds]=useState(material?.lessons.map(lesson=>lesson.id)||(initialLesson?[initialLesson.id]:[])),[validation,setValidation]=useState('');
  const lessons=useQuery({queryKey:['private','lessons','material-options',tutor.id],queryFn:({signal})=>resources.lessons(0,signal,{tutorId:tutor.id,order:'DESC',limit:100})});
- const choices=lessons.data?.items||[];
+ const choices=[...(lessons.data?.items||[])];if(initialLesson&&!choices.some(lesson=>lesson.id===initialLesson.id))choices.unshift(initialLesson);
  const mutation=useMutation({mutationFn:async()=>{
   if(material)return resources.updateMaterial(material.id,{lessonIds:ids});
   if(type==='file'){

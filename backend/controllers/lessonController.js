@@ -81,6 +81,7 @@ exports.update = async (req, res, next) => {
     });
 
     const result = await Lesson.findByPk(lesson.id, { include: LESSON_INCLUDE });
+    await require('../realtime/events').publish('lesson:updated',{lessonId:lesson.id,status:lesson.status});
     res.json(result);
   } catch (err) { next(err); }
 };
@@ -94,6 +95,7 @@ exports.updateStatus = async (req, res, next) => {
     const lesson = await Lesson.findByPk(req.params.id);
     if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
     await lesson.update({ status });
+    await require('../realtime/events').publish('lesson:updated',{lessonId:lesson.id,status:lesson.status});
     res.json({ id: lesson.id, status: lesson.status });
   } catch (err) { next(err); }
 };
@@ -103,6 +105,7 @@ exports.remove = async (req, res, next) => {
     const lesson = await Lesson.findByPk(req.params.id);
     if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
     await lesson.destroy();
+    await require('../realtime/events').publish('lesson:updated',{lessonId:lesson.id,status:'deleted'});
     res.status(204).end();
   } catch (err) { next(err); }
 };

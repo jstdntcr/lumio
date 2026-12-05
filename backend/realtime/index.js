@@ -8,7 +8,7 @@ const v = require('./validation');
 const events = require('./events');
 const { isAllowedOrigin } = require('../config/origins');
 const room = id => `lesson_${id}`;
-const peer = socket => ({ peerId: socket.id, userId: socket.data.user.id, role: socket.data.user.role, name: socket.data.user.name || socket.data.user.role });
+const peer = (socket,lessonId) => ({ peerId: socket.id, userId: socket.data.user.id, role: socket.data.user.role, name: socket.data.user.name || socket.data.user.role, media:socket.data.mediaState.get(lessonId)||{microphone:false,camera:false,sharing:false} });
 
 exports.attach = httpServer => {
   const io = new Server(httpServer, {
@@ -33,6 +33,7 @@ exports.attach = httpServer => {
   async function allowed(socket, lessonId, write = false, media = false) {
     const user = await session(socket);
     if (!socket.data.lessons.has(lessonId)) throw fail('Join the lesson first', 403);
+    if(media&&!socket.data.mediaLessons.has(lessonId))throw fail('Join the call first',403);
     try {
       const lesson = await lessonAccess(user, lessonId, write);
       if (media && lesson.status !== 'planned') throw fail('Lesson is not planned', 409);
@@ -41,10 +42,11 @@ exports.attach = httpServer => {
       // A read-only observer failing a write check must not lose its read room.
       if (e.status !== 409 && (!write || !['parent','admin'].includes(user.role))) {
         const removed = socket.data.lessons.delete(lessonId);
+        const published=socket.data.mediaLessons.delete(lessonId);
         await socket.leave(room(lessonId));
         if (removed) {
           socket.emit('lesson:access-revoked', { lessonId });
-          if (['student','tutor'].includes(user.role)) await deliver(lessonId, 'webrtc:peer-left', { lessonId, peerId: socket.id }, socket.id, true);
+          if (published) await deliver(lessonId, 'webrtc:peer-left', { lessonId, peerId: socket.id }, socket.id, true);
         }
       }
       throw e;
@@ -56,7 +58,7 @@ exports.attach = httpServer => {
     await Promise.all(targets.map(async id => {
       if (id === exclude) return;
       const socket = io.sockets.sockets.get(id);
-      if (!socket) return;
+      if (!socket || (mediaOnly&&!socket.data.mediaLessons.has(lessonId))) return;
       try {
         const user = await allowed(socket, lessonId, false, mediaOnly);
         if (mediaOnly && !['tutor','student'].includes(user.role)) return;
@@ -79,6 +81,7 @@ exports.attach = httpServer => {
   }
   const unsubscribe = [
     ...['chat:message','chat:read','chat:deleted'].map(type => events.subscribe(type, data => track(deliver(data.lessonId, type, data)))),
+    ...['lesson:updated','lesson:materials-updated'].map(type=>events.subscribe(type,data=>track(deliver(data.lessonId,type,data)))),
     ...['booking:requested','booking:updated'].map(type => events.subscribe(type, data => track(notify(type, data)))),
   ];
   io.use(async (socket, next) => {
@@ -86,7 +89,7 @@ exports.attach = httpServer => {
       if (closing) throw fail('Server is shutting down', 503);
       const token = socket.handshake.auth?.token;
       const { user, claims } = await authenticateToken(token);
-      socket.data = { token, user, expiresAt: claims.exp * 1000, lessons: new Set() };
+      socket.data = { token, user, expiresAt: claims.exp * 1000, lessons: new Set(),mediaLessons:new Set(),mediaState:new Map() };
       next();
     } catch (e) { const error = new Error(safe(e).error.message); error.data = safe(e).error; next(error); }
   });
@@ -115,27 +118,45 @@ exports.attach = httpServer => {
       const lessonId = v.lessonId(payload);
       const lesson = await lessonAccess(socket.data.user, lessonId);
       if (socket.data.lessons.size >= 10 && !socket.data.lessons.has(lessonId)) throw fail('Too many lesson rooms', 429);
-      const joined = socket.data.lessons.has(lessonId);
+      if(payload.media!==undefined&&typeof payload.media!=='boolean')throw fail('Invalid media flag',400);
+      const joined = socket.data.mediaLessons.has(lessonId);
       socket.data.lessons.add(lessonId);
       await socket.join(room(lessonId));
       const canPublish = lesson.status === 'planned' && ['student','tutor'].includes(socket.data.user.role);
       const peers = [];
-      if (canPublish) {
+      const publishing=canPublish&&payload.media!==false;
+      if(publishing)socket.data.mediaLessons.add(lessonId);else socket.data.mediaLessons.delete(lessonId);
+      if(joined&&!publishing)await deliver(lessonId,'webrtc:peer-left',{lessonId,peerId:socket.id},socket.id,true);
+      if (publishing) {
         for (const id of io.sockets.adapter.rooms.get(room(lessonId)) || []) {
           const other = io.sockets.sockets.get(id);
-          if (!other || id === socket.id) continue;
-          try { const user = await allowed(other, lessonId, false, true); if (['tutor','student'].includes(user.role)) peers.push(peer(other)); } catch {}
+          if (!other || id === socket.id || !other.data.mediaLessons.has(lessonId)) continue;
+          try { const user = await allowed(other, lessonId, false, true); if (['tutor','student'].includes(user.role)) peers.push(peer(other,lessonId)); } catch {}
         }
-        if (!joined) await deliver(lessonId, 'webrtc:peer-joined', { lessonId, ...peer(socket) }, socket.id, true);
+        if (!joined) await deliver(lessonId, 'webrtc:peer-joined', { lessonId, ...peer(socket,lessonId) }, socket.id, true);
       }
-      return { lessonId, peers, canPublish };
+      return { lessonId, peers, canPublish,mediaJoined:publishing };
     });
     on('lesson:leave', async payload => {
       const lessonId = v.lessonId(payload);
-      const wasJoined = socket.data.lessons.delete(lessonId);
+      socket.data.lessons.delete(lessonId);
+      const wasJoined=socket.data.mediaLessons.delete(lessonId);
       await socket.leave(room(lessonId));
       if (wasJoined && ['student','tutor'].includes(socket.data.user.role)) await deliver(lessonId, 'webrtc:peer-left', { lessonId, peerId: socket.id }, socket.id, true);
       return { lessonId };
+    });
+    on('webrtc:leave',async payload=>{
+      const lessonId=v.lessonId(payload);
+      const removed=socket.data.mediaLessons.delete(lessonId);
+      if(removed)await deliver(lessonId,'webrtc:peer-left',{lessonId,peerId:socket.id},socket.id,true);
+      return {lessonId};
+    });
+    on('webrtc:media-state',async payload=>{
+      const lessonId=v.lessonId(payload);await allowed(socket,lessonId,true,true);
+      for(const key of ['microphone','camera','sharing'])if(typeof payload[key]!=='boolean')throw fail('Invalid media state',400);
+      socket.data.mediaState.set(lessonId,{microphone:payload.microphone,camera:payload.camera,sharing:payload.sharing});
+      await deliver(lessonId,'webrtc:media-state',{lessonId,...peer(socket,lessonId)},socket.id,true);
+      return {lessonId};
     });
     on('chat:send', async payload => {
       const lessonId = v.lessonId(payload);
@@ -160,10 +181,10 @@ exports.attach = httpServer => {
     });
     socket.on('disconnect', () => {
       clearTimeout(expiry);
-      for (const lessonId of socket.data.lessons) {
+      for (const lessonId of socket.data.mediaLessons) {
         if (['student','tutor'].includes(socket.data.user.role)) track(deliver(lessonId, 'webrtc:peer-left', { lessonId, peerId: socket.id }, socket.id, true));
       }
-      socket.data.lessons.clear();
+      socket.data.lessons.clear();socket.data.mediaLessons.clear();socket.data.mediaState.clear();
     });
   });
   return {

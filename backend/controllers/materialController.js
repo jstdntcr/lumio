@@ -56,6 +56,7 @@ exports.create = async (req, res, next) => {
       return record;
     });
     const result = await Material.findByPk(material.id, { include: MATERIAL_INCLUDE });
+    await Promise.all(result.lessons.map(lesson=>require('../realtime/events').publish('lesson:materials-updated',{lessonId:lesson.id})));
     res.status(201).json(result);
   } catch (err) { next(err); }
 };
@@ -70,6 +71,7 @@ exports.update = async (req, res, next) => {
     if(req.body.fileUrl !== undefined)url(req.body.fileUrl);
     if(req.body.type !== undefined && !['link','video'].includes(req.body.type))throw fail('Invalid external material type',400);
 
+    const previousLessons=await material.getLessons({attributes:['id']});
     const allowed = ['title', 'description', 'type', 'fileUrl', 'subjectId'];
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
     await sequelize.transaction(async transaction => {
@@ -79,12 +81,15 @@ exports.update = async (req, res, next) => {
     });
 
     const result = await Material.findByPk(material.id, { include: MATERIAL_INCLUDE });
+    await Promise.all([...new Set([...previousLessons.map(lesson=>lesson.id),...result.lessons.map(lesson=>lesson.id)])].map(lessonId=>require('../realtime/events').publish('lesson:materials-updated',{lessonId})));
     res.json(result);
   } catch (err) { next(err); }
 };
 
 exports.remove = async (req, res, next) => {
   try {
+    const materialForLinks=await Material.findByPk(req.params.id);
+    const lessons=materialForLinks?await materialForLinks.getLessons({attributes:['id']}):[];
     const key = await sequelize.transaction(async transaction => {
       const material = await Material.scope('withStorage').findByPk(req.params.id,{ transaction,lock:transaction.LOCK.UPDATE });
       if(!material)throw fail('Material not found',404);
@@ -93,6 +98,7 @@ exports.remove = async (req, res, next) => {
       return key;
     });
     if(key)await files.remove(key).catch(()=>console.error('Material deleted; physical file cleanup deferred to storage:prune'));
+    await Promise.all(lessons.map(lesson=>require('../realtime/events').publish('lesson:materials-updated',{lessonId:lesson.id})));
     res.status(204).end();
   } catch (err) { next(err); }
 };

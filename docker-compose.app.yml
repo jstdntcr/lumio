@@ -13,6 +13,9 @@ x-backend-environment: &backend-environment
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
   TRUST_PROXY: "1"
   UPLOAD_DIR: /app/uploads
+  RTC_STUN_URLS: ${RTC_STUN_URLS-stun:stun.l.google.com:19302}
+  RTC_TURN_URLS: ${RTC_TURN_URLS:-}
+  RTC_TURN_SECRET: ${RTC_TURN_SECRET:-}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost:8080/api/auth/google/callback}

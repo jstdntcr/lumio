@@ -16,6 +16,7 @@ router.delete('/reviews/:reviewId/like', authenticate, ready, limit, r.like);
 router.post('/reviews/:reviewId/replies', authenticate, ready, limit, r.reply);
 router.delete('/reviews/:reviewId/replies/:replyId', authenticate, ready, limit, r.removeReply);
 router.get('/lessons/:lessonId/messages', authenticate, ready, m.list);
+router.get('/lessons/:lessonId/rtc-config', authenticate, require('../controllers/rtcController').config);
 router.post('/lessons/:lessonId/messages', authenticate, ready, limit, m.create);
 router.put('/lessons/:lessonId/messages/:messageId/read', authenticate, ready, limit, m.read);
 router.delete('/lessons/:lessonId/messages/:messageId', authenticate, ready, limit, m.remove);

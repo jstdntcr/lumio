@@ -109,3 +109,16 @@
 @media (forced-colors:active) {
   .ambient-background { display:none; }
 }
+
+@layer components {
+  .lesson-room-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; align-items:start; }
+  .video-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:.75rem; }
+  .video-tile { position:relative; aspect-ratio:4/3; min-width:0; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius); background:#201e1d; }
+  .video-tile-screen { grid-column:1/-1; aspect-ratio:16/9; }
+  .video-mirrored { transform:scaleX(-1); }
+  .room-chat-scroll { height:24rem; max-height:55dvh; overscroll-behavior:contain; }
+}
+@media (min-width:1280px) {
+  .lesson-room-grid { grid-template-columns:minmax(0,1fr) minmax(18rem,22rem); }
+  .room-chat-scroll { height:32rem; max-height:65dvh; }
+}
