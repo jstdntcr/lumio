@@ -1,6 +1,13 @@
-import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
-import { resources } from '@/api/resources';
-import { PageHeader, LoadingState, ErrorState, EmptyState } from '@/components/states';
-import { Card } from '@/components/ui/card';
-export default function AdminPage(){const {t}=useTranslation();const query=useQuery({queryKey:['private','admin','subjects'],queryFn:({signal})=>resources.subjects(signal)});return <><PageHeader title={t("Предметы платформы")} description={t("Предметы, по которым проходят занятия.")}/>{query.isPending?<LoadingState/>:query.isError?<ErrorState retry={()=>void query.refetch()}/>:query.data.length?<Card><ul className="divide-y">{query.data.map(subject=><li key={subject.id} className="py-4 font-semibold">{subject.name}</li>)}</ul></Card>:<EmptyState title={t("Предметов пока нет")} description={t("Список предметов платформы пуст.")}/>}</>;}
+import {useTranslation} from 'react-i18next';
+import {Link,useParams} from 'react-router-dom';
+import {EmptyState,PageHeader} from '@/components/states';
+import {AdminUsers} from '@/features/admin/users';
+import {AdminSubjects} from '@/features/admin/subjects';
+import {AdminLessons} from '@/features/admin/lessons';
+import {AdminStatistics} from '@/features/admin/statistics';
+const sections={users:AdminUsers,subjects:AdminSubjects,lessons:AdminLessons,stats:AdminStatistics};
+export default function AdminPage(){
+ const {t}=useTranslation(),section=useParams().section||'stats',Section=sections[section as keyof typeof sections];
+ if(!Section)return <><EmptyState title={t('admin.unknownSection')} description={t('admin.chooseSection')}/><Link to="/admin" className="font-semibold underline">{t('admin.stats')}</Link></>;
+ return <><PageHeader title={t(`admin.${section}`)} description={t(`admin.${section}Hint`)}/><Section key={section}/></>;
+}

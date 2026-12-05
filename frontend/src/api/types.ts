@@ -5,6 +5,10 @@ export interface User { id: number; email: string; name: string | null; avatarUr
 export interface Session { user: User; accessToken: string; expiresIn: number }
 export interface Page<T> { items: T[]; total: number; limit: number; offset: number }
 export interface Subject { id: number; name: string; iconName: string | null }
+export interface AdminUser {id:number;name:string|null;email:string;role:Role;isActive:boolean;mfaEnabled:boolean;createdAt:string;updatedAt:string}
+export interface AdminSubject extends Subject {description:string|null;createdAt:string;updatedAt:string;usage:{tutors:number;lessons:number;materials:number;bookings:number}}
+export interface AdminSubjectDraft {name:string;description:string|null;iconName:string;expectedUpdatedAt?:string}
+export interface AdminStats {range:{from:string;to:string;days:number;timeZone:string};totals:{users:number;activeUsers:number;blockedUsers:number;subjects:number;lessons:number;pendingBookings:number;registrations:number;completed:number;activeParticipants:number};roles:Record<Role,number>;lessonStatuses:Record<Lesson['status'],number>;series:{date:string;registrations:number;lessons:number;done:number;cancelled:number;participants:number}[]}
 export interface Person { id: number; name: string }
 export interface Tutor extends Person { bio: string | null; city: string | null; hourlyRate: number | null; rating: number; reviewCount: number; experienceYears: number | null; photoUrl: string | null; subjects: Subject[] }
 export interface Lesson { id: number; topic: string; scheduledAt: string; durationMinutes: number; status: 'planned' | 'done' | 'cancelled'; tutor: Person | null; students: Person[]; subject: Subject | null; notes: string | null }

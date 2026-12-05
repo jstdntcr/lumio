@@ -2,12 +2,21 @@ import { CanceledError } from 'axios';
 import { useSession } from '@/features/auth/store';
 import { api } from './client';
 import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft, MessagePage, ChatMessage, RtcConfig, LessonRecording, Locale } from './types';
+import type {AdminUser,AdminSubject,AdminStats,AdminSubjectDraft} from './types';
 async function write<T>(operation:()=>Promise<{data:T}>){
   const epoch=useSession.getState().epoch;const {data}=await operation();
   if(useSession.getState().epoch!==epoch)throw new CanceledError('Session changed');
   return data;
 }
 export const resources={
+  adminUsers:async(params:Record<string,string|number|undefined>,signal?:AbortSignal)=>(await api.get<Page<AdminUser>>('/admin/users',{params,signal})).data,
+  updateAdminUser:(id:number,body:{name:string;role:User['role'];isActive:boolean;expectedUpdatedAt:string})=>write(()=>api.patch<AdminUser>(`/admin/users/${id}`,body)),
+  adminSubjects:async(params:Record<string,string|number|undefined>,signal?:AbortSignal)=>(await api.get<Page<AdminSubject>>('/admin/subjects',{params,signal})).data,
+  saveAdminSubject:(id:number|undefined,body:AdminSubjectDraft)=>write(()=>id?api.patch<AdminSubject>(`/admin/subjects/${id}`,body):api.post<AdminSubject>('/admin/subjects',body)),
+  deleteAdminSubject:(id:number)=>write(()=>api.delete(`/admin/subjects/${id}`,{data:{}})),
+  adminLessons:async(params:Record<string,string|number|undefined>,signal?:AbortSignal)=>(await api.get<Page<Lesson>>('/admin/lessons',{params,signal})).data,
+  adminLessonStatus:(lesson:Lesson,status:Lesson['status'])=>write(()=>api.patch(`/admin/lessons/${lesson.id}/status`,{status,expectedStatus:lesson.status})),
+  adminStats:async(days:number,signal?:AbortSignal)=>(await api.get<AdminStats>('/admin/stats',{params:{days},signal})).data,
   recording:async(id:number,signal?:AbortSignal)=>(await api.get<{configured:boolean;recording:LessonRecording|null}>(`/lessons/${id}/assistant`,{signal})).data,
   startRecording:(id:number,locale:Locale)=>write(()=>api.post<LessonRecording>(`/lessons/${id}/assistant`,{locale})),
   recordingHeartbeat:(id:number,sessionId:string)=>write(()=>api.post(`/lessons/${id}/assistant/heartbeat`,{},{params:{sessionId}})),

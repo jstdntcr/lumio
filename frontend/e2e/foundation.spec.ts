@@ -25,6 +25,7 @@ function fixture(userRole='student',authenticated=false,preferences={locale:'ru'
    if(path==='/api/tutors/1/interaction')return json({studentId:userRole==='student'?1:null,canReview:false,isOwnTutor:userRole==='tutor'});
    if(path==='/api/tutors/1/reviews/mine')return json(null);
    if(path==='/api/lessons')return json({items:[lesson],total:1,limit:12,offset:0});
+   if(path==='/api/admin/subjects')return json({items:[{id:1,name:'Математика',description:null,iconName:'calculator',createdAt:'2026-12-01T10:00:00Z',updatedAt:'2026-12-01T10:00:00Z',usage:{tutors:1,lessons:1,materials:0,bookings:0}}],total:1,limit:20,offset:0});
    if(path==='/api/lessons/42')return json(lesson);
    if(path==='/api/lessons/42/assistant')return json({configured:false,recording:null});
    if(path==='/api/lessons/42/messages')return json({items:[],nextCursor:null});
@@ -66,7 +67,7 @@ test('protected download and confirmed logout',async({page})=>{
  await expect(page.getByRole('heading',{name:'С возвращением'})).toBeVisible();
 });
 test('admin route is available to admin',async({page})=>{
- await fixture('admin',true).install(page);await page.goto('/admin');await expect(page.getByRole('heading',{name:'Предметы платформы'})).toBeVisible();await expect(page.getByRole('listitem').filter({hasText:'Математика'})).toBeVisible();
+ await fixture('admin',true).install(page);await page.goto('/admin/subjects');await expect(page.getByRole('heading',{name:'Предметы',exact:true})).toBeVisible();await expect(page.getByRole('row').filter({hasText:'Математика'})).toBeVisible();
 });
 
 test('guest language and currency update prices, persist and keep tutor content',async({page})=>{
