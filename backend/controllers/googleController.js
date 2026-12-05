@@ -4,8 +4,8 @@ const {User,sequelize}=require('../models');const google=require('../services/go
 const cookieOptions=()=>({...cookies.options(),path:'/api/auth/google',maxAge:600000});
 const resultOptions=()=>({...cookies.options(),path:'/api/auth/google/complete',maxAge:300000});
 const safeReturn=value=>typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')&&!/[\\\r\n]/.test(value)&&!/^\/(login|register|auth)(\/|\?|#|$)/.test(value)?value:'/dashboard';
-function clientCallback(){return new URL('/auth/callback',process.env.CLIENT_URL||'http://localhost:5173').href;}
-function browserResult(res,result){res.cookie('lumio_oauth_result',jwt.sign(result,config().secret,{algorithm:'HS256',audience:'lumio-oauth-result',issuer:'lumio',expiresIn:'5m'}),resultOptions());return res.redirect(clientCallback());}
+function clientCallback(tabId){const url=new URL('/auth/callback',process.env.CLIENT_URL||'http://localhost:5173');if(tabId)url.hash=new URLSearchParams({tab:tabId}).toString();return url.href;}
+function browserResult(res,result){res.cookie(cookies.name(res,'lumio_oauth_result'),jwt.sign(result,config().secret,{algorithm:'HS256',audience:'lumio-oauth-result',issuer:'lumio',expiresIn:'5m'}),resultOptions());return res.redirect(clientCallback(res.locals.authTab));}
 exports.config=(_req,res)=>{
  const googleAvailable=!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_CALLBACK_URL);
  let googleStartUrl=null;if(googleAvailable)try{const url=new URL('/api/auth/google',process.env.GOOGLE_CALLBACK_URL);if(['http:','https:'].includes(url.protocol))googleStartUrl=url.href;}catch{}
@@ -15,16 +15,16 @@ exports.start=(req,res,next)=>{
  try{
   const role=req.query.role||'student';if(!['student','tutor','parent'].includes(role))throw auth.fail('Invalid role',400);
   const locale=['ru','en','be'].includes(req.query.locale)?req.query.locale:'ru',currency=['BYN','USD','RUB','EUR'].includes(req.query.currency)?req.query.currency:'BYN';
-  const client=google.client(),state=randomBytes(32).toString('base64url'),nonce=randomBytes(32).toString('base64url'),verifier=randomBytes(32).toString('base64url');
-  const token=jwt.sign({state,nonce,verifier,role,locale,currency,browser:req.query.flow==='browser',returnTo:safeReturn(req.query.returnTo)},config().secret,{algorithm:'HS256',expiresIn:'10m',audience:'lumio-google',issuer:'lumio'});
-  res.cookie('lumio_oauth',token,cookieOptions());res.redirect(client.generateAuthUrl({scope:['openid','email','profile'],state,nonce,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'}));
+  const client=google.client(),state=(req.authTab?`${req.authTab}.`:'')+randomBytes(32).toString('base64url'),nonce=randomBytes(32).toString('base64url'),verifier=randomBytes(32).toString('base64url');
+  const token=jwt.sign({state,nonce,verifier,role,locale,currency,tabId:req.authTab,browser:req.query.flow==='browser',returnTo:safeReturn(req.query.returnTo)},config().secret,{algorithm:'HS256',expiresIn:'10m',audience:'lumio-google',issuer:'lumio'});
+  res.cookie(cookies.name(res,'lumio_oauth'),token,cookieOptions());res.redirect(client.generateAuthUrl({scope:['openid','email','profile'],state,nonce,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'}));
  }catch(error){next(error);}
 };
 exports.callback=async(req,res,next)=>{
- res.clearCookie('lumio_oauth',{...cookieOptions(),maxAge:undefined});let state;
+ cookies.clear(res,'lumio_oauth',{...cookieOptions(),maxAge:undefined});let state;
  try{
   try{state=jwt.verify(cookies.get(req,'lumio_oauth'),config().secret,{algorithms:['HS256'],audience:'lumio-google',issuer:'lumio'});}catch{throw auth.fail('Invalid OAuth state',400);}
-  if(typeof req.query.state!=='string'||state.state!==req.query.state||typeof req.query.code!=='string'||req.query.error)throw auth.fail('Invalid OAuth callback',400);
+  if(state.tabId!==req.authTab||typeof req.query.state!=='string'||state.state!==req.query.state||typeof req.query.code!=='string'||req.query.error)throw auth.fail('Invalid OAuth callback',400);
   const identity=await google.exchange(req.query.code,state.verifier);
   if(!identity||identity.nonce!==state.nonce||!identity.email_verified||typeof identity.sub!=='string'||!identity.email)throw auth.fail('Invalid Google identity');
   let user=await User.scope('withSecrets').findOne({where:{googleId:identity.sub}});
@@ -36,7 +36,7 @@ exports.callback=async(req,res,next)=>{
   await auth.revoke(cookies.get(req,'lumio_refresh'));
   const result=await mfa.login(user.id);
   if(!state.browser)return cookies.login(res,result);
-  if(result.mfaRequired){res.clearCookie('lumio_refresh',cookies.options());return browserResult(res,{challenge:result,returnTo:state.returnTo});}
+  if(result.mfaRequired){cookies.clear(res,'lumio_refresh');return browserResult(res,{challenge:result,returnTo:state.returnTo});}
   cookies.setSession(res,result);return browserResult(res,{userId:user.id,returnTo:state.returnTo});
  }catch(error){
   if(error.name==='SequelizeUniqueConstraintError')error=auth.fail('Account already exists; retry sign in',409);
@@ -46,7 +46,7 @@ exports.callback=async(req,res,next)=>{
  }
 };
 exports.complete=async(req,res,next)=>{
- res.clearCookie('lumio_oauth_result',{...resultOptions(),maxAge:undefined});
+ cookies.clear(res,'lumio_oauth_result',{...resultOptions(),maxAge:undefined});
  try{
   let result;try{result=jwt.verify(cookies.get(req,'lumio_oauth_result'),config().secret,{algorithms:['HS256'],audience:'lumio-oauth-result',issuer:'lumio'});}catch{throw auth.fail('OAuth result expired');}
   const returnTo=safeReturn(result.returnTo);

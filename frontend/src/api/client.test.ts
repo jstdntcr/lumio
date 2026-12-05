@@ -31,7 +31,7 @@ describe('API session lifecycle',()=>{
   const gate=deferred<void>(),order:string[]=[];
   authTransport.defaults.adapter=async config=>{if(config.url==='/auth/refresh'){order.push('refresh-start');await gate.promise;order.push('refresh-end');return response(config,session);}order.push('logout');return response(config,null,204);};
   const refreshing=refreshSession().catch(error=>error);
-  const loggingOut=logout();await Promise.resolve();expect(order).toEqual(['refresh-start']);
+  const loggingOut=logout();await vi.waitFor(()=>expect(order).toEqual(['refresh-start']));
   gate.resolve();await refreshing;await loggingOut;
   expect(order).toEqual(['refresh-start','refresh-end','logout']);expect(useSession.getState().status).toBe('anonymous');expect(useSession.getState().user).toBeNull();
  });

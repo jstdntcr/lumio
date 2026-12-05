@@ -7,6 +7,7 @@ const { authenticate } = require('../middleware/auth');
 const { origin } = require('../services/cookies');
 const limit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many authentication attempts' } });
 router.use((_req, res, next) => { res.set('Cache-Control','no-store'); next(); });
+router.use(require('../services/cookies').context);
 router.post('/register', origin, limit, c.register);
 router.post('/login', origin, limit, c.login);
 router.post('/refresh', origin, c.refresh);

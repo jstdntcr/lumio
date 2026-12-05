@@ -49,7 +49,7 @@ exports.refresh = async (req, res, next) => {
 exports.logout = async (req, res, next) => {
   try {
     await auth.revoke(cookies.get(req, 'lumio_refresh'));
-    res.clearCookie('lumio_refresh', cookies.options());
+    cookies.clear(res,'lumio_refresh');
     res.status(204).end();
   } catch (e) { next(e); }
 };
