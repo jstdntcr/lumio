@@ -39,6 +39,7 @@ app.get('/ready', async (_req, res) => {
 });
 
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/admin', require('./routes/adminRoutes'));
 app.get('/api/dashboard', require('./middleware/auth').authenticate, require('./controllers/dashboardController').get);
 app.get('/api/profile', require('./middleware/auth').authenticate, require('./controllers/profileController').get);
 app.patch('/api/profile', require('./middleware/auth').authenticate, require('./services/cookies').origin, require('./controllers/profileController').update);

@@ -16,29 +16,9 @@ exports.getOne = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-exports.create = async (req, res, next) => {
-  try {
-    const { name, description, iconName } = req.body;
-    if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
-    const subject = await Subject.create({ name: name.trim(), description, iconName });
-    res.status(201).json(subject);
-  } catch (err) { next(err); }
-};
-
-exports.update = async (req, res, next) => {
-  try {
-    const subject = await Subject.findByPk(req.params.id);
-    if (!subject) return res.status(404).json({ error: 'Subject not found' });
-    await subject.update(Object.fromEntries(Object.entries(req.body).filter(([k]) => ['name', 'description', 'iconName'].includes(k))));
-    res.json(subject);
-  } catch (err) { next(err); }
-};
-
-exports.remove = async (req, res, next) => {
-  try {
-    const subject = await Subject.findByPk(req.params.id);
-    if (!subject) return res.status(404).json({ error: 'Subject not found' });
-    await subject.destroy();
-    res.status(204).end();
-  } catch (err) { next(err); }
-};
+const admin = require('../services/admin');
+const fields=body=>Object.fromEntries(Object.entries(body).filter(([key])=>['name','description','iconName'].includes(key)));
+const legacyError=(error,next)=>{if(error.code==='SUBJECT_DUPLICATE')error.status=400;next(error);};
+exports.create = async (req,res,next) => {try{res.status(201).json(await admin.saveSubject(null,fields(req.body)));}catch(error){legacyError(error,next);}};
+exports.update = async (req,res,next) => {try{res.json(await admin.saveSubject(admin.id(req.params.id),fields(req.body)));}catch(error){legacyError(error,next);}};
+exports.remove = async (req,res,next) => {try{await admin.removeSubject(admin.id(req.params.id));res.status(204).end();}catch(error){next(error);}};

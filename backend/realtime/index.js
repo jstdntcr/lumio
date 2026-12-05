@@ -80,6 +80,7 @@ exports.attach = httpServer => {
     }));
   }
   const unsubscribe = [
+    events.subscribe('user:access-revoked',data=>{for(const socket of io.sockets.sockets.values())if(socket.data.user.id===data.userId)socket.disconnect(true);}),
     ...['chat:message','chat:read','chat:deleted'].map(type => events.subscribe(type, data => track(deliver(data.lessonId, type, data)))),
     ...['lesson:updated','lesson:materials-updated'].map(type=>events.subscribe(type,data=>track(deliver(data.lessonId,type,data)))),
     ...['booking:requested','booking:updated'].map(type => events.subscribe(type, data => track(notify(type, data)))),

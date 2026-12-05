@@ -48,7 +48,7 @@ exports.create = async (req, res, next) => {
     const booking = await sequelize.transaction(async transaction => {
       const tutor = await Tutor.findByPk(tutorId, { transaction, lock: transaction.LOCK.UPDATE });
       const user = tutor && await tutor.getUser({ transaction });
-      if (!tutor?.isActive || !user?.isActive) throw Object.assign(new Error('Tutor is unavailable'), { status: 400 });
+      if (!tutor?.isActive || !user?.isActive || user.role!=='tutor') throw Object.assign(new Error('Tutor is unavailable'), { status: 400 });
       if (subjectId && !await tutor.hasSubject(Number(subjectId), { transaction })) throw Object.assign(new Error('Tutor does not teach this subject'), { status: 400 });
       return Booking.create({ tutorId, studentId, subjectId, message: message?.trim() || null, requestedAt: requestedAt || new Date() }, { transaction });
     });

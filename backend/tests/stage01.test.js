@@ -119,6 +119,8 @@ test('Stage 0–1: seeded PostgreSQL and HTTP API', async () => {
     await call(`/api/materials/${shared.id}`, 'PUT', { lessonIds: [999999] }, 400);
     assert.equal((await call(`/api/materials/${shared.id}`)).lessons[0].id, group.id);
 
+    await call(`/api/subjects/${otherSubject.id}`, 'DELETE', undefined, 409);
+    await call(`/api/tutors/${tutor.id}`, 'PUT', { subjectIds: [] });
     for (const [resource,id] of [...created].reverse()) {
       await call(`/api/${resource}/${id}`);
       await call(`/api/${resource}/${id}`, 'DELETE', undefined, 204);

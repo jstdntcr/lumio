@@ -24,7 +24,7 @@ function errorHandler(err, _req, res, _next) {
     console.error(err);
   }
 
-  res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err.message || 'Request failed') });
+  res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err.message || 'Request failed'),...(status<500&&/^(ADMIN_|SUBJECT_)/.test(err.code||'')?{code:err.code}:{}) });
 }
 
 module.exports = { notFound, errorHandler };

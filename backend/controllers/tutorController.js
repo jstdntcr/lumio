@@ -7,6 +7,7 @@ const TUTOR_INCLUDE = [
   { model: Subject, as: 'subjects', through: { attributes: [] }, attributes: ['id', 'name', 'iconName'] },
   { model: User,    as: 'user',    attributes: ['id', 'avatarUrl'] },
 ];
+const PUBLIC_INCLUDE = [TUTOR_INCLUDE[0], {...TUTOR_INCLUDE[1],required:true,where:{isActive:true,role:'tutor'}}];
 
 exports.getAll = async (req, res, next) => {
   try {
@@ -35,7 +36,7 @@ exports.getAll = async (req, res, next) => {
 
     const { count, rows } = await Tutor.findAndCountAll({
       where,
-      include: TUTOR_INCLUDE,
+      include: PUBLIC_INCLUDE,
       limit: Math.min(Number(limit), 50),
       offset: Number(offset),
       order:  [[sortField, sortOrder], ['id', 'ASC']],
@@ -48,7 +49,7 @@ exports.getAll = async (req, res, next) => {
 
 exports.getOne = async (req, res, next) => {
   try {
-    const tutor = await Tutor.findByPk(req.params.id, { include: TUTOR_INCLUDE });
+    const tutor = await Tutor.findByPk(req.params.id, { include: PUBLIC_INCLUDE });
     if (!tutor || !tutor.isActive) return res.status(404).json({ error: 'Tutor not found' });
     res.json(tutor);
   } catch (err) { next(err); }
@@ -104,16 +105,17 @@ exports.options = async (_req, res, next) => {
   try {
     const where = { isActive: true };
     const [cities, maxHourlyRate] = await Promise.all([
-      Tutor.findAll({ where, attributes: [[sequelize.fn('DISTINCT', sequelize.col('city')), 'city']], order: [['city', 'ASC']], raw: true }),
-      Tutor.max('hourlyRate', { where }),
+      Tutor.findAll({ where, include:[{...PUBLIC_INCLUDE[1],attributes:[]}], attributes: [[sequelize.fn('DISTINCT', sequelize.col('city')), 'city']], order: [['city', 'ASC']], raw: true }),
+      Tutor.findAll({where,include:[{...PUBLIC_INCLUDE[1],attributes:[]}],attributes:[[sequelize.fn('MAX',sequelize.col('hourlyRate')),'value']],raw:true}),
     ]);
-    res.json({ cities: cities.map(row => row.city).filter(city => typeof city === 'string' && city.trim()), maxHourlyRate: maxHourlyRate ?? 0 });
+    res.json({ cities: cities.map(row => row.city).filter(city => typeof city === 'string' && city.trim()), maxHourlyRate: maxHourlyRate[0]?.value ?? 0 });
   } catch (err) { next(err); }
 };
 exports.interaction = async (req, res, next) => {
   try {
     const tutor = await Tutor.findByPk(req.params.id);
     if (!tutor || !tutor.isActive) return res.status(404).json({ error: 'Tutor not found' });
+    const owner=await tutor.getUser();if(!owner?.isActive||owner.role!=='tutor')return res.status(404).json({error:'Tutor not found'});
     const student = req.user.role === 'student' ? await Student.findOne({ where: { userId: req.user.id } }) : null;
     const completed = student && await Lesson.findOne({ where: { tutorId: tutor.id, status: 'done' }, include: [{ model: Student, as: 'students', where: { id: student.id }, attributes: [] }], attributes: ['id'] });
     res.json({ studentId: student?.id ?? null, canReview: !!completed, isOwnTutor: req.user.role === 'tutor' && tutor.userId === req.user.id });
