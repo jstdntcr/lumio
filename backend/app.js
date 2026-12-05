@@ -44,6 +44,7 @@ app.get('/api/profile', require('./middleware/auth').authenticate, require('./co
 app.patch('/api/profile', require('./middleware/auth').authenticate, require('./services/cookies').origin, require('./controllers/profileController').update);
 
 app.use('/api', require('./routes/documentRoutes'));
+app.use('/api', require('./routes/recordingRoutes'));
 
 app.use('/api/materials', require('./routes/uploadRoutes'));
 

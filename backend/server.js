@@ -1,10 +1,12 @@
 require('dotenv').config();
+require('./config/network')();
 const app = require('./app');
 const { createServer } = require('node:http');
 const db = require('./models');
 const mongo = require('./config/mongo');
 let server;
 let realtime;
+let stopRecordings;
 let stopping = false;
 async function stop(code = 0) {
   if (stopping) return;
@@ -12,6 +14,8 @@ async function stop(code = 0) {
   const timeout = setTimeout(() => process.exit(1), 10000);
   timeout.unref();
   try {
+    stopRecordings?.();
+    await require('./services/groqTransport').close();
     if (realtime) await realtime.close();
     else if (server) await new Promise(resolve => server.close(resolve));
     await Promise.all([mongo.close(), db.sequelize.close()]);
@@ -28,6 +32,7 @@ async function start() {
     await require('./scripts/prune-storage').prune();
     await mongo.connect();
     await require('./services/reviews').syncAll();
+    stopRecordings = require('./services/recordingWorker').start();
     if (stopping) return;
     server = createServer(app);
     realtime = require('./realtime').attach(server);

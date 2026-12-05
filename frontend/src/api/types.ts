@@ -40,3 +40,5 @@ export interface MessagePage {items:ChatMessage[];nextCursor:string|null}
 export interface RtcConfig {iceServers:RTCIceServer[];turnConfigured:boolean;expiresAt:number}
 export interface MediaState {microphone:boolean;camera:boolean;sharing:boolean}
 export interface RoomPeer {peerId:string;userId:number;role:'student'|'tutor';name:string;media?:MediaState}
+export interface RecordingSegment {start:number;end:number;text:string;speaker:string|null;uncertain:boolean}
+export interface LessonRecording {sessionId:string;status:'recording'|'interrupted'|'queued'|'processing'|'failed'|'ready'|'empty';locale:Locale;incomplete:boolean;error:string|null;stage?:'transcription'|'summary'|null;providerStatus?:number|null;progress?:{transcribed:number;total:number};audioExpired:boolean;expiresAt:string;createdAt:string;chunks:{index:number;offset:number;duration:number}[];segments:RecordingSegment[];summary:Record<'topics'|'explanations'|'tasks'|'questions'|'agreements'|'homework',{text:string;segmentIds:number[]}[]>|null}

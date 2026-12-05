@@ -105,6 +105,8 @@ exports.remove = async (req, res, next) => {
     const lesson = await Lesson.findByPk(req.params.id);
     if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
     await lesson.destroy();
+    // The worker also reconciles deletions after a crash or a Mongo outage.
+    try {const Recording=require('../mongo/LessonRecording');const recording=await Recording.findOne({lessonId:lesson.id});if(recording)await require('../services/recordingWorker').remove(recording);} catch {}
     await require('../realtime/events').publish('lesson:updated',{lessonId:lesson.id,status:'deleted'});
     res.status(204).end();
   } catch (err) { next(err); }

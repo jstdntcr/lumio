@@ -17,7 +17,9 @@
     "test:documents": "node --test tests/documents.test.js",
     "test:realtime": "node --test tests/realtime.test.js",
     "storage:prune": "node scripts/prune-storage.js",
-    "test:files": "node --test tests/files.test.js"
+    "test:files": "node --test tests/files.test.js",
+    "test:ai": "node tests/lessonAI.test.js",
+    "test:recordings": "node tests/recordings.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -37,6 +39,7 @@
     "qrcode": "^1.5.4",
     "sequelize": "^6.37.3",
     "socket.io": "^4.8.4",
+    "undici": "^8.14.1",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {

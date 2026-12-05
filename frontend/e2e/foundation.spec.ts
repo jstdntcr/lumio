@@ -26,6 +26,7 @@ function fixture(userRole='student',authenticated=false,preferences={locale:'ru'
    if(path==='/api/tutors/1/reviews/mine')return json(null);
    if(path==='/api/lessons')return json({items:[lesson],total:1,limit:12,offset:0});
    if(path==='/api/lessons/42')return json(lesson);
+   if(path==='/api/lessons/42/assistant')return json({configured:false,recording:null});
    if(path==='/api/lessons/42/messages')return json({items:[],nextCursor:null});
    if(path==='/api/materials')return json([{id:7,title:'Конспект занятия',type:'file',fileUrl:'/api/materials/7/download',fileName:'lesson.pdf',fileSize:42,tutor:lesson.tutor,subject:lesson.subject,lessons:[],description:null}]);
    if(path==='/api/materials/7/download')return route.fulfill({status:200,contentType:'application/pdf',body:Buffer.from('%PDF-1.4\n%%EOF')});

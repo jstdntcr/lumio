@@ -9,6 +9,7 @@ function fixture(role='student',forbidden=false){
   const json=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   if(path==='/api/auth/refresh')return json({user,accessToken:'lesson-token',expiresIn:900});
   if(path==='/api/lessons/42')return forbidden?json({error:'Forbidden'},403):json(lesson);
+  if(path==='/api/lessons/42/assistant')return json({configured:false,recording:null});
   if(path==='/api/lessons/42/messages'){
    if(request.method()==='GET')return json(url.searchParams.get('before')?{items:messages.slice(0,2),nextCursor:null}:{items:messages.slice(2),nextCursor:messages[2]._id});
    const body=request.postDataJSON();sent.push(body);let message=messages.find(message=>message.clientMessageId===body.clientMessageId);if(!message){message={...messages[0],_id:'000000000000000000000005',senderId:90,senderName:'Анна',text:body.text,clientMessageId:body.clientMessageId};messages.push(message);}
@@ -37,4 +38,16 @@ for(const role of ['parent','admin'])test(`${role} can read lesson history and m
 });
 test('a forbidden lesson does not expose chat, participants or call controls',async({page})=>{
  await fixture('student',true).install(page);await page.goto('/lessons/42');await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByRole('heading',{name:'Участники',exact:true})).toHaveCount(0);await expect(page.getByRole('region',{name:'Чат занятия',exact:true})).toHaveCount(0);
+});
+test('assistant explains Groq network denial, shows partial progress and retries without deleting saved audio',async({page})=>{
+ await fixture('tutor').install(page);
+ const record={sessionId:'a6ea3d5d-4c96-45bd-a2ea-f70221652ac0',status:'failed',error:'AI_NETWORK_ACCESS_DENIED',providerStatus:403,stage:'transcription',progress:{transcribed:1,total:3},locale:'ru',incomplete:false,audioExpired:false,expiresAt:'2026-12-30T00:00:00Z',createdAt:'2026-12-01T00:00:00Z',chunks:[0,1,2].map(index=>({index,offset:45*index,duration:45})),segments:[{start:0,end:3,text:'Разобрали дроби.',speaker:null,uncertain:false}],summary:null};
+ let retries=0;
+ await page.route('**/api/lessons/42/assistant**',route=>{
+  if(route.request().method()==='POST'){expect(new URL(route.request().url()).searchParams.get('sessionId')).toBe(record.sessionId);retries++;record.status='processing';return route.fulfill({status:204});}
+  return route.fulfill({json:{configured:true,recording:record}});
+ });
+ await page.goto('/lessons/42');await expect(page.getByText(/Groq отклонил сетевой доступ \(403\)/)).toBeVisible();await expect(page.getByText('Расшифровано фрагментов: 1 из 3',{exact:true})).toBeVisible();await expect(page.getByText(/Показана расшифровка только обработанных фрагментов/)).toBeVisible();
+ await page.getByText('Расшифровка с временными метками',{exact:true}).click();await expect(page.getByText('Разобрали дроби.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Повторить обработку',exact:true}).click();await expect(page.getByText('Расшифровка и саммари…',{exact:true})).toBeVisible();expect(retries).toBe(1);await expect(page.getByText('Расшифровано фрагментов: 1 из 3',{exact:true})).toBeVisible();
 });

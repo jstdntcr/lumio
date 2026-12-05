@@ -12,11 +12,12 @@ import { useLessonRoom } from '@/features/lesson-room/use-room';
 import { VideoPanel } from '@/features/lesson-room/video-panel';
 import { ChatPanel } from '@/features/lesson-room/chat-panel';
 import { LessonMaterials } from '@/features/lesson-room/materials-panel';
+import { AssistantPanel } from '@/features/lesson-room/assistant-panel';
 import { statusLabels } from '@/features/cabinet/lesson-card';
 function RoomView({lesson,user}:{lesson:Lesson;user:User}){
  const {t}=useTranslation(),{client,state}=useLessonRoom(lesson.id);
  if(state.connection==='forbidden')return <ErrorState message={t('room.accessRevoked')} retry={()=>window.location.reload()}/>;
- return <><div className="lesson-room-grid"><VideoPanel client={client} state={state} role={user.role} name={displayName(user)} planned={lesson.status==='planned'}/><ChatPanel lessonId={lesson.id} user={user} state={state}/></div><LessonMaterials lesson={lesson} user={user}/>
+ return <><div className="lesson-room-grid"><VideoPanel client={client} state={state} role={user.role} name={displayName(user)} planned={lesson.status==='planned'}/><ChatPanel lessonId={lesson.id} user={user} state={state}/></div><AssistantPanel lesson={lesson} user={user} client={client} state={state}/><LessonMaterials lesson={lesson} user={user}/>
   <Card className="grid gap-5 md:grid-cols-2"><div><h2 className="section-title">{t('Преподаватель')}</h2><p className="mt-2">{lesson.tutor?.name||t('Не указан')}</p></div><div><h2 className="section-title">{t('Участники')}</h2><ul className="mt-2 list-inside list-disc">{lesson.students.map(student=><li key={student.id}>{student.name}</li>)}</ul></div>{lesson.notes&&<div className="md:col-span-2"><h2 className="section-title">{t('Итоги занятия')}</h2><p className="mt-2 break-words whitespace-pre-wrap">{lesson.notes}</p></div>}</Card>
  </>;
 }

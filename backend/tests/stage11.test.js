@@ -45,6 +45,7 @@ test('Stage 11: explicit media membership, read-only observers, live material ev
   const material=await http('/materials',teacher,'POST',{tutorId:tutor.id,subjectId:1,title:'Shared lesson link',type:'link',fileUrl:'https://example.com/lesson',lessonIds:[lesson.id]},201);materialIds.push(material.id);await until(()=>materialsUpdated>0,'No material update to the observer');
   for(const socket of sockets)socket.disconnect();
   if(process.env.STAGE11_BROWSER==='1'){
+   process.env.GROQ_API_KEY='stage11-test-key';
    const path=require('node:path'),fs=require('node:fs/promises'),os=require('node:os'),{spawn}=require('node:child_process'),{chromium,expect}=require('../../frontend/node_modules/@playwright/test');
    storageDirectory=await fs.mkdtemp(path.join(os.tmpdir(),'lumio-stage11-files-'));process.env.UPLOAD_DIR=storageDirectory;
    const portServer=createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
@@ -77,6 +78,22 @@ test('Stage 11: explicit media membership, read-only observers, live material ev
    for(const page of [tp,ap,bp])await expect(page.getByRole('button',{name:'Включить звук и видео',exact:true})).toHaveCount(0);
    await expect.poll(()=>ap.evaluate(async()=>{const reports=await Promise.all(window.__testPeers.filter(pc=>pc.connectionState==='connected').map(pc=>pc.getStats()));return reports.every(report=>[...report.values()].some(item=>item.type==='inbound-rtp'&&item.kind==='audio'&&item.bytesReceived>0));})).toBe(true);
    await tp.getByRole('button',{name:'Выключить микрофон',exact:true}).click();await expect(tp.getByRole('button',{name:'Включить микрофон',exact:true})).toBeVisible();
+   // Exercise real browser audio mixing and MediaRecorder. Paid external APIs are never called.
+   const Recording=require('../mongo/LessonRecording');
+   await tp.evaluate(()=>{window.__recordingSourceCount=0;const original=AudioContext.prototype.createMediaStreamSource;AudioContext.prototype.createMediaStreamSource=function(stream){window.__recordingSourceCount++;return original.call(this,stream);};});
+   await tp.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(tp.getByRole('button',{name:'Завершить и обработать',exact:true})).toBeVisible();
+   await expect.poll(()=>tp.evaluate(()=>window.__recordingSourceCount)).toBe(3);
+   await expect(ap.getByText('Идёт запись аудио',{exact:true})).toBeVisible({timeout:10000});await expect(pp.getByRole('button',{name:'Завершить и обработать',exact:true})).toHaveCount(0);
+   await until(async()=>!!await Recording.exists({lessonId:lesson.id,'chunks.0':{$exists:true}}),'45-second recording chunk was not uploaded',60000);await sleep(1500);
+   await tp.getByRole('button',{name:'Завершить и обработать',exact:true}).click();
+   await until(async()=>!!await Recording.exists({lessonId:lesson.id,status:'queued'}),'Browser recording not queued');
+   const recorded=await Recording.findOne({lessonId:lesson.id});assert.equal(recorded.chunks.length,2);assert.equal(recorded.incomplete,false);
+   const encoded=await require('../storage/recordings').read(recorded.chunks[0].key);assert.equal(encoded.subarray(0,4).toString('hex'),'1a45dfa3');
+   assert(await tp.evaluate(async bytes=>{const context=new AudioContext();try{const decoded=await context.decodeAudioData(new Uint8Array(bytes).buffer);return decoded.duration>0&&decoded.numberOfChannels>=1&&decoded.getChannelData(0).some(sample=>Math.abs(sample)>0.001);}finally{await context.close();}},[...encoded]),'Recorded audio must decode and contain remote audio while tutor mic is muted');
+   const second=await require('../storage/recordings').read(recorded.chunks[1].key);assert.equal(second.subarray(0,4).toString('hex'),'1a45dfa3');assert(await tp.evaluate(async bytes=>{const context=new AudioContext();try{return(await context.decodeAudioData(new Uint8Array(bytes).buffer)).duration>0;}finally{await context.close();}},[...second]),'Rotated chunks must decode independently');
+   await require('../services/recordingWorker').tick({transcribe:async()=>({segments:[{start:0,end:1,text:'Мы разобрали дроби.',speaker:null,uncertain:false}],cost:0}),summarize:async()=>({summary:{topics:[{text:'Дроби',segmentIds:[0]}],explanations:[],tasks:[],questions:[],agreements:[],homework:[]},cost:0})});
+   await expect(pp.getByText('Саммари готово',{exact:true})).toBeVisible({timeout:10000});await expect(pp.getByText('Дроби',{exact:true})).toBeVisible();await tp.screenshot({path:'/tmp/lumio-stage11-assistant.png',fullPage:true});
+   await require('../services/recordingWorker').remove(await Recording.findOne({lessonId:lesson.id}));
    await tp.getByRole('button',{name:'Показать экран',exact:true}).click();await expect(ap.getByText(/Teacher · Демонстрация экрана/)).toBeVisible();await tp.getByRole('button',{name:'Остановить показ экрана',exact:true}).click();await expect(tp.getByRole('button',{name:'Показать экран',exact:true})).toBeVisible();
    const draft='Message with lost HTTP response';let lose=true;
    await tp.route(`**/api/lessons/${lesson.id}/messages`,async route=>{if(route.request().method()==='POST'&&lose){lose=false;await route.fetch();await route.abort('failed');}else await route.continue();});
@@ -90,7 +107,9 @@ test('Stage 11: explicit media membership, read-only observers, live material ev
    await expect(tp.locator('[data-peer-connection="connected"]')).toHaveCount(2,{timeout:20000});await expect(tp.getByRole('button',{name:'Выйти из звонка',exact:true})).toBeVisible();
    await bp.getByRole('button',{name:'Выйти из звонка',exact:true}).click();await expect(ap.locator('[data-peer-connection="connected"]')).toHaveCount(1);assert(await bp.evaluate(()=>window.__testTracks.every(track=>track.readyState==='ended')));
    await bp.getByLabel('Сообщение',{exact:true}).fill('Still here');await bp.getByLabel('Сообщение',{exact:true}).press('Enter');await expect(ap.getByText('Still here',{exact:true})).toBeVisible();
+   await expect(tp.getByRole('button',{name:'Начать запись',exact:true})).toBeEnabled({timeout:10000});await tp.getByRole('button',{name:'Начать запись',exact:true}).click();await expect(tp.getByRole('button',{name:'Завершить и обработать',exact:true})).toBeVisible();
    await tp.getByRole('link',{name:'Все занятия',exact:true}).click();await expect(tp.getByRole('heading',{name:'Занятия',exact:true})).toBeVisible();assert(await tp.evaluate(()=>window.__testTracks.every(track=>track.readyState==='ended')));
+   await until(async()=>!!await Recording.exists({lessonId:lesson.id,status:'queued',incomplete:true}),'Route cleanup must finalize recording as incomplete');await require('../services/recordingWorker').remove(await Recording.findOne({lessonId:lesson.id}));
    await lesson.removeStudent(sa.id);await http(`/lessons/${lesson.id}/messages`,teacher,'POST',{text:'Access recheck trigger',clientMessageId:'revoke-check'},201);await expect(ap.getByText(/Доступ к занятию изменился/)).toBeVisible();assert(await ap.evaluate(()=>window.__testTracks.every(track=>track.readyState==='ended')));await lesson.addStudent(sa.id);
    await ap.getByRole('link',{name:'Все занятия',exact:true}).click();await expect(ap.getByRole('heading',{name:'Занятия',exact:true})).toBeVisible();assert(await ap.evaluate(()=>window.__testTracks.every(track=>track.readyState==='ended')));
    const pending=await pageFor(b,{defer:true});await expect(pending.getByRole('button',{name:'Войти в звонок',exact:true})).toBeEnabled();await pending.getByRole('button',{name:'Войти в звонок',exact:true}).click();await expect(pending.getByRole('button',{name:'Отменить подключение',exact:true})).toBeVisible();await pending.getByRole('link',{name:'Все занятия',exact:true}).click();await expect(pending.getByRole('heading',{name:'Занятия',exact:true})).toBeVisible();await pending.evaluate(()=>window.__resumeCapture());await expect.poll(()=>pending.evaluate(()=>window.__testTracks.length===2&&window.__testTracks.every(track=>track.readyState==='ended'))).toBe(true);
@@ -104,6 +123,6 @@ test('Stage 11: explicit media membership, read-only observers, live material ev
   throw error;
  }finally{
   if(browser)await browser.close();if(vite){vite.kill('SIGTERM');await new Promise(resolve=>{if(vite.exitCode!==null)resolve();else vite.once('exit',resolve);});}
-  sockets.forEach(socket=>socket.disconnect());await realtime.close();await ChatMessage.deleteMany({lessonId:lessonIds});await db.Material.destroy({where:{tutorId:{[db.Sequelize.Op.in]:(await db.Tutor.findAll({where:{userId:users},attributes:['id']})).map(t=>t.id)}}});await db.Lesson.destroy({where:{id:lessonIds}});await db.User.destroy({where:{id:users}});await mongo.close();await db.sequelize.close();if(storageDirectory)await require('node:fs/promises').rm(storageDirectory,{recursive:true,force:true});
+  sockets.forEach(socket=>socket.disconnect());await realtime.close();await require('../mongo/LessonRecording').deleteMany({lessonId:lessonIds});await ChatMessage.deleteMany({lessonId:lessonIds});await db.Material.destroy({where:{tutorId:{[db.Sequelize.Op.in]:(await db.Tutor.findAll({where:{userId:users},attributes:['id']})).map(t=>t.id)}}});await db.Lesson.destroy({where:{id:lessonIds}});await db.User.destroy({where:{id:users}});await mongo.close();await db.sequelize.close();if(storageDirectory)await require('node:fs/promises').rm(storageDirectory,{recursive:true,force:true});
  }
 });

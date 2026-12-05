@@ -1,13 +1,20 @@
 import { CanceledError } from 'axios';
 import { useSession } from '@/features/auth/store';
 import { api } from './client';
-import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft, MessagePage, ChatMessage, RtcConfig } from './types';
+import type { Lesson, Material, Page, Subject, Tutor, TutorFilters, ReviewPage, Review, ReviewSort, TutorOptions, TutorInteraction, Booking, BookingDraft, Dashboard, Profile, User, LessonFilters, LessonDraft, MaterialDraft, MessagePage, ChatMessage, RtcConfig, LessonRecording, Locale } from './types';
 async function write<T>(operation:()=>Promise<{data:T}>){
   const epoch=useSession.getState().epoch;const {data}=await operation();
   if(useSession.getState().epoch!==epoch)throw new CanceledError('Session changed');
   return data;
 }
 export const resources={
+  recording:async(id:number,signal?:AbortSignal)=>(await api.get<{configured:boolean;recording:LessonRecording|null}>(`/lessons/${id}/assistant`,{signal})).data,
+  startRecording:(id:number,locale:Locale)=>write(()=>api.post<LessonRecording>(`/lessons/${id}/assistant`,{locale})),
+  recordingHeartbeat:(id:number,sessionId:string)=>write(()=>api.post(`/lessons/${id}/assistant/heartbeat`,{},{params:{sessionId}})),
+  recordingChunk:(id:number,sessionId:string,index:number,audio:Blob,offset:number,duration:number)=>write(()=>api.put(`/lessons/${id}/assistant/chunks/${index}`,audio,{headers:{'Content-Type':audio.type},params:{sessionId,offset,duration},timeout:60000})),
+  finishRecording:(id:number,sessionId:string,expectedChunks:number,incomplete:boolean)=>write(()=>api.post<LessonRecording>(`/lessons/${id}/assistant/finish`,{expectedChunks,incomplete},{params:{sessionId}})),
+  retryRecording:(id:number,sessionId:string)=>write(()=>api.post(`/lessons/${id}/assistant/retry`,{},{params:{sessionId}})),
+  deleteRecording:(id:number)=>write(()=>api.delete(`/lessons/${id}/assistant`)),
   rtcConfig:async(id:number,signal?:AbortSignal)=>(await api.get<RtcConfig>(`/lessons/${id}/rtc-config`,{signal})).data,
   messages:async(id:number,signal?:AbortSignal,before?:string)=>(await api.get<MessagePage>(`/lessons/${id}/messages`,{params:{limit:50,before},signal})).data,
   sendMessage:(id:number,text:string,clientMessageId:string)=>write(()=>api.post<ChatMessage>(`/lessons/${id}/messages`,{text,clientMessageId})),
@@ -43,6 +50,9 @@ export const resources={
   materials:async(signal?:AbortSignal,filters:{lessonId?:number}={})=>(await api.get<Material[]>('/materials',{params:filters,signal})).data,
   subjects:async(signal?:AbortSignal)=>(await api.get<Subject[]>('/subjects',{signal})).data,
 };
+export async function recordingAudio(id:number,index:number){
+ const {data}=await api.get<Blob>(`/lessons/${id}/assistant/audio/${index}`,{responseType:'blob',timeout:60000});return URL.createObjectURL(data);
+}
 export async function downloadMaterial(material:Material){
   const {data}=await api.get<Blob>(`/materials/${material.id}/download`,{responseType:'blob',timeout:120000});
   const url=URL.createObjectURL(data);const link=document.createElement('a');
