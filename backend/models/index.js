@@ -14,6 +14,8 @@ const Student = require('./Student')(sequelize, DataTypes);
 const Lesson = require('./Lesson')(sequelize, DataTypes);
 const Booking = require('./Booking')(sequelize, DataTypes);
 const Material = require('./Material')(sequelize, DataTypes);
+const EmailOutbox = require('./EmailOutbox')(sequelize, DataTypes);
+Material.belongsTo(User, { foreignKey: 'uploadedBy', as: 'uploader' });
 
 // User ↔ Tutor / Student
 User.hasOne(Tutor, { foreignKey: 'userId', as: 'tutorProfile' });
@@ -163,4 +165,5 @@ module.exports = {
   Lesson,
   Booking,
   Material,
+  EmailOutbox,
 };

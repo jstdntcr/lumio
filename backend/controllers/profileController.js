@@ -58,6 +58,8 @@ exports.update = async (req, res, next) => {
     }
 
     const profile = body.profile === undefined ? {} : body.profile;
+    if (profile?.phone !== undefined && !require('../services/input').phone(profile.phone))
+      throw fail('Invalid phone number', 400);
 
     if (!profile || typeof profile !== 'object' || Array.isArray(profile))
       throw fail('Invalid profile', 400);

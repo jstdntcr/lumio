@@ -36,6 +36,7 @@ exports.users = run(async (req, res) => {
     where[Op.or] = [
       { name: { [Op.iLike]: admin.pattern(search) } },
       { email: { [Op.iLike]: admin.pattern(search) } },
+      ...(/^#?[1-9]\d*$/.test(search) ? [{ id: admin.id(search.replace('#', '')) }] : []),
     ];
 
   const { count, rows } = await User.findAndCountAll({
@@ -58,7 +59,14 @@ exports.updateUser = run(async (req, res) =>
 
 exports.subjects = run(async (req, res) => {
   const { search, limit, offset } = admin.query(req.query);
-  const where = search ? { name: { [Op.iLike]: admin.pattern(search) } } : {};
+  const where = search
+    ? {
+        [Op.or]: [
+          { name: { [Op.iLike]: admin.pattern(search) } },
+          ...(/^#?[1-9]\d*$/.test(search) ? [{ id: admin.id(search.replace('#', '')) }] : []),
+        ],
+      }
+    : {};
   const { count, rows } = await Subject.findAndCountAll({
     where,
     order: [
@@ -149,6 +157,7 @@ exports.lessons = run(async (req, res) => {
 
     where[Op.or] = [
       { topic: { [Op.iLike]: admin.pattern(search) } },
+      ...(/^#?[1-9]\d*$/.test(search) ? [{ id: admin.id(search.replace('#', '')) }] : []),
       { tutorId: teachers.map((row) => row.id) },
       { id: links.map((row) => row.lessonId) },
     ];
@@ -202,7 +211,16 @@ exports.lessonStatus = run(async (req, res) => {
     if (req.body.expectedStatus !== undefined && lesson.status !== req.body.expectedStatus)
       throw admin.problem('ADMIN_STALE_RECORD', 409);
 
-    return lesson.update({ status: req.body.status }, { transaction });
+    const changed = lesson.status !== req.body.status;
+    await lesson.update({ status: req.body.status }, { transaction });
+    if (changed)
+      await require('../services/notifications').lessonChanged(
+        lesson.id,
+        req.body.status,
+        +lesson.updatedAt,
+        transaction
+      );
+    return lesson;
   });
 
   await require('../realtime/events').publish('lesson:updated', {
@@ -212,14 +230,14 @@ exports.lessonStatus = run(async (req, res) => {
   res.json({ id, status: lesson.status });
 });
 
-exports.stats = run(async (req, res) => {
+async function statistics(parameters) {
   if (
-    Object.keys(req.query).some((key) => key !== 'days') ||
-    (req.query.days !== undefined && !['7', '30', '90'].includes(req.query.days))
+    Object.keys(parameters).some((key) => key !== 'days') ||
+    (parameters.days !== undefined && !['7', '30', '90'].includes(parameters.days))
   )
     throw admin.problem('ADMIN_INVALID_INPUT');
 
-  const days = Number(req.query.days || 30);
+  const days = Number(parameters.days || 30);
   const to = new Date();
 
   to.setUTCHours(24, 0, 0, 0);
@@ -308,7 +326,7 @@ exports.stats = run(async (req, res) => {
     };
   });
 
-  res.json({
+  return {
     range: {
       from: from.toISOString(),
       to: to.toISOString(),
@@ -339,5 +357,48 @@ exports.stats = run(async (req, res) => {
       ])
     ),
     series,
-  });
+  };
+}
+
+exports.stats = run(async (req, res) => res.json(await statistics(req.query)));
+
+exports.exportStats = run(async (req, res) => {
+  const { format = 'csv', ...query } = req.query;
+  if (!['csv', 'json'].includes(format)) throw admin.problem('ADMIN_INVALID_INPUT');
+  const data = await statistics(query);
+  const name = `lumio-statistics-${data.range.to.slice(0, 10)}.${format}`;
+  res.attachment(name);
+  if (format === 'json') return res.type('application/json').send(JSON.stringify(data, null, 2));
+  const rows = [
+    [
+      'section',
+      'key',
+      'date',
+      'value',
+      'registrations',
+      'lessons',
+      'done',
+      'cancelled',
+      'participants',
+    ],
+  ];
+  for (const section of ['totals', 'roles', 'lessonStatuses'])
+    for (const [key, value] of Object.entries(data[section]))
+      rows.push([section, key, '', value, '', '', '', '', '']);
+  for (const row of data.series)
+    rows.push([
+      'daily',
+      '',
+      row.date,
+      '',
+      row.registrations,
+      row.lessons,
+      row.done,
+      row.cancelled,
+      row.participants,
+    ]);
+  const quote = (value) => '"' + String(value).replaceAll('"', '""') + '"';
+  res
+    .type('text/csv; charset=utf-8')
+    .send('\ufeff' + rows.map((row) => row.map(quote).join(',')).join('\r\n'));
 });

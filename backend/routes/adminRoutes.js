@@ -11,12 +11,14 @@ router.use(authenticate, roles('admin'), (_req, res, next) => {
 });
 
 router.get('/users', c.users);
+router.get('/entities', require('../controllers/entityController').list);
 
 router.get('/subjects', c.subjects);
 
 router.get('/lessons', c.lessons);
 
 router.get('/stats', c.stats);
+router.get('/stats/export', c.exportStats);
 
 router.use(
   require('../services/cookies').origin,
@@ -29,6 +31,15 @@ router.use(
 );
 
 router.patch('/users/:id', c.updateUser);
+router.post(
+  '/notifications/:id/retry',
+  require('../middleware/asyncHandler')(async (req, res) => {
+    await require('../services/notifications').retry(
+      require('../services/admin').id(req.params.id)
+    );
+    res.status(204).end();
+  })
+);
 
 router.post('/subjects', c.createSubject);
 

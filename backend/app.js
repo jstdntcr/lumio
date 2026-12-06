@@ -55,6 +55,22 @@ app.get('/ready', async (_req, res) => {
 
 app.use('/api/auth', require('./routes/authRoutes'));
 
+app.get('/api/avatars/:key', require('./services/avatars').get);
+app.post(
+  '/api/profile/avatar',
+  require('./middleware/auth').authenticate,
+  require('./services/cookies').originOnly,
+  require('express-rate-limit').rateLimit({ windowMs: 60000, limit: 15 }),
+  require('./services/avatars').upload,
+  require('./services/avatars').save
+);
+app.delete(
+  '/api/profile/avatar',
+  require('./middleware/auth').authenticate,
+  require('./services/cookies').origin,
+  require('./services/avatars').remove
+);
+
 app.use('/api/admin', require('./routes/adminRoutes'));
 
 app.get(

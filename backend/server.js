@@ -10,6 +10,7 @@ const { assertMigrations, startupFailure } = require('./services/startup');
 let server;
 let realtime;
 let stopRecordings;
+let stopMail;
 let stopping = false;
 
 async function stop(code = 0) {
@@ -23,6 +24,7 @@ async function stop(code = 0) {
 
   try {
     stopRecordings?.();
+    await stopMail?.();
     await require('./services/groqTransport').close();
 
     if (realtime) await realtime.close();
@@ -57,6 +59,8 @@ async function start() {
     await require('./services/reviews').syncAll();
     stage = 'recordings';
     stopRecordings = require('./services/recordingWorker').start();
+    await require('./services/mail').prune();
+    stopMail = require('./services/mail').start();
 
     if (stopping) return;
 

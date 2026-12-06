@@ -44,6 +44,7 @@ const chat = new Schema(
     lessonId: id,
     senderId: id,
     clientMessageId: { type: String, maxlength: 64 },
+    editedAt: { type: Date, default: null },
     senderRole: { type: String, required: true, enum: ['student', 'tutor'] },
     senderName: { type: String, required: true, maxlength: 255 },
     text: { type: String, required: true, trim: true, maxlength: 4000 },

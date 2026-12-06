@@ -41,6 +41,7 @@ router.get(
 );
 
 router.post('/lessons/:lessonId/messages', authenticate, ready, limit, m.create);
+router.patch('/lessons/:lessonId/messages/:messageId', authenticate, ready, limit, m.edit);
 
 router.put('/lessons/:lessonId/messages/:messageId/read', authenticate, ready, limit, m.read);
 

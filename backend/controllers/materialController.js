@@ -3,7 +3,7 @@
 const { Op } = require('sequelize');
 
 const { scope } = require('../middleware/access');
-const { Material, Tutor, Subject, Lesson, sequelize } = require('../models');
+const { Material, Tutor, Subject, Lesson, User, sequelize } = require('../models');
 const { ids } = require('./relations');
 const { fail } = require('../services/auth');
 const files = require('../storage/files');
@@ -30,6 +30,7 @@ const checkMetadata = (body) => {
 };
 
 const MATERIAL_INCLUDE = [
+  { model: User, as: 'uploader', attributes: ['id', 'name'] },
   { model: Tutor, as: 'tutor', attributes: ['id', 'name'] },
   { model: Subject, as: 'subject', attributes: ['id', 'name'] },
   {
@@ -54,6 +55,18 @@ exports.getAll = async (req, res, next) => {
   try {
     const { tutorId, subjectId, lessonId } = req.query;
     const where = {};
+    if (req.user.role === 'admin') {
+      for (const key of ['id', 'uploadedBy'])
+        if (req.query[key]) where[key] = require('../services/admin').id(req.query[key]);
+      if (req.query.type) {
+        if (!['file', 'link', 'video'].includes(req.query.type)) throw fail('Invalid type', 400);
+        where.type = req.query.type;
+      }
+      if (req.query.search)
+        where.title = {
+          [Op.iLike]: require('../services/admin').pattern(String(req.query.search).slice(0, 120)),
+        };
+    }
 
     if (tutorId) where.tutorId = parseInt(tutorId);
 
@@ -114,11 +127,25 @@ exports.create = async (req, res, next) => {
 
     const material = await sequelize.transaction(async (transaction) => {
       const record = await Material.create(
-        { title: title.trim(), description, type, fileUrl, tutorId, subjectId },
+        {
+          title: title.trim(),
+          description,
+          type,
+          fileUrl,
+          tutorId,
+          subjectId,
+          uploadedBy: req.user.id,
+        },
         { transaction }
       );
 
       if (relationIds !== undefined) await record.setLessons(relationIds, { transaction });
+      await require('../services/notifications').materialAdded(
+        record.id,
+        relationIds || [],
+        req.user.id,
+        transaction
+      );
 
       return record;
     });
@@ -167,7 +194,15 @@ exports.update = async (req, res, next) => {
       await material.reload({ transaction, lock: transaction.LOCK.UPDATE });
       await material.update(updates, { transaction });
 
-      if (relationIds !== undefined) await material.setLessons(relationIds, { transaction });
+      if (relationIds !== undefined) {
+        await material.setLessons(relationIds, { transaction });
+        await require('../services/notifications').materialAdded(
+          material.id,
+          relationIds.filter((id) => !previousLessons.some((lesson) => lesson.id === id)),
+          req.user.id,
+          transaction
+        );
+      }
     });
 
     const result = await Material.findByPk(material.id, {

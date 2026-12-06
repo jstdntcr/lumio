@@ -95,6 +95,12 @@ async function createAccount(body, googleId) {
       if (subjects) await tutor.setSubjects(subjects, { transaction });
     }
 
+    await require('../services/notifications').accountChanged(
+      user.id,
+      'registered',
+      user.id,
+      transaction
+    );
     return user;
   });
 }

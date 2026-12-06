@@ -77,6 +77,7 @@ module.exports = (req, res, next) => {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return fail('body');
 
     for (const [k, v] of Object.entries(req.body)) {
+      if (k === 'phone' && !require('../services/input').phone(v)) return fail('phone');
       if (
         ['studentIds', 'subjectIds', 'lessonIds', 'parentIds'].includes(k) &&
         (!Array.isArray(v) ||

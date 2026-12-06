@@ -24,7 +24,8 @@ function timestamp(value) {
   const day = Number(d);
 
   if (
-    year < 1 ||
+    year < 1900 ||
+    year > 2100 ||
     month < 1 ||
     month > 12 ||
     day < 1 ||
@@ -41,4 +42,17 @@ function timestamp(value) {
   return day <= end.getUTCDate() && Number.isFinite(Date.parse(value));
 }
 
-module.exports = { SQL_INTEGER_MAX, integer, timestamp };
+const phone = (value) =>
+  value === null ||
+  value === '' ||
+  (typeof value === 'string' && /^\+?(?:[0-9][ ()-]*){7,15}$/.test(value.trim()));
+const futureTime = (value) => {
+  if (value instanceof Date && Number.isFinite(value.getTime())) value = value.toISOString();
+  return (
+    timestamp(value) &&
+    Date.parse(value) > Date.now() &&
+    Date.parse(value) <= Date.now() + 366 * 86400000
+  );
+};
+
+module.exports = { SQL_INTEGER_MAX, integer, timestamp, phone, futureTime };

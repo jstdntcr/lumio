@@ -5,6 +5,8 @@ const { fail } = require('./auth');
 
 function image(value) {
   if (value === null || value === '') return null;
+  if (typeof value === 'string' && /^\/api\/avatars\/[1-9]\d*-[-a-f0-9]{36}\.webp$/.test(value))
+    return value;
 
   let url;
 

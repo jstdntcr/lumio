@@ -42,6 +42,18 @@ exports.read = v.run(async (req, res) => {
   res.json(await messages.markRead(req.user, v.sqlId(req.params.lessonId), req.params.messageId));
 });
 
+exports.edit = v.run(async (req, res) => {
+  res.json(
+    await messages.edit(
+      req.user,
+      v.sqlId(req.params.lessonId),
+      req.params.messageId,
+      req.body.text,
+      req.body.expectedText
+    )
+  );
+});
+
 exports.remove = v.run(async (req, res) => {
   if (req.user.role !== 'admin') throw fail('Forbidden', 403);
 

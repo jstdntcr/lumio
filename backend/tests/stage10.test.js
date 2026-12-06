@@ -269,7 +269,7 @@ test('Stage 10: scoped dashboards, group counts, child selection, booking workfl
       profile: {
         grade: 11,
         goal: 'Exams',
-        phone: '123',
+        phone: '+375291234567',
         parentIds: [lonely.user.id],
       },
     });

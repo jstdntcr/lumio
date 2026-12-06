@@ -81,6 +81,7 @@ async function create(user, file, body) {
       const material = await Material.create(
         {
           title,
+          uploadedBy: user.id,
           description,
           tutorId,
           subjectId,
@@ -97,6 +98,7 @@ async function create(user, file, body) {
       await material.update({ fileUrl: `/api/materials/${material.id}/download` }, { transaction });
 
       if (lessonIds.length) await material.setLessons(lessonIds, { transaction });
+      await require('./notifications').materialAdded(material.id, lessonIds, user.id, transaction);
 
       return material.id;
     });

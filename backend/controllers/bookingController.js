@@ -63,10 +63,7 @@ exports.create = async (req, res, next) => {
 
     if (!studentId) return res.status(400).json({ error: 'studentId is required' });
 
-    if (
-      requestedAt !== undefined &&
-      (!Number.isFinite(Date.parse(requestedAt)) || Date.parse(requestedAt) <= Date.now())
-    )
+    if (requestedAt !== undefined && !require('../services/input').futureTime(requestedAt))
       return res.status(400).json({ error: 'Choose a future time' });
 
     if (message != null && (typeof message !== 'string' || message.trim().length > 2000))
@@ -85,7 +82,7 @@ exports.create = async (req, res, next) => {
       if (subjectId && !(await tutor.hasSubject(Number(subjectId), { transaction })))
         throw httpError('Tutor does not teach this subject', 400);
 
-      return Booking.create(
+      const created = await Booking.create(
         {
           tutorId,
           studentId,
@@ -95,6 +92,8 @@ exports.create = async (req, res, next) => {
         },
         { transaction }
       );
+      await require('../services/notifications').bookingRequested(created, transaction);
+      return created;
     });
     const result = await Booking.findByPk(booking.id, {
       include: BOOKING_INCLUDE,
@@ -162,7 +161,7 @@ exports.updateStatus = async (req, res, next) => {
             throw httpError('topic and scheduledAt are required to accept a booking', 400);
           }
 
-          if (Date.parse(scheduledAt) <= Date.now())
+          if (!require('../services/input').futureTime(scheduledAt))
             throw httpError('Choose a future lesson time', 400);
 
           const lesson = await Lesson.create(
@@ -182,6 +181,16 @@ exports.updateStatus = async (req, res, next) => {
       }
 
       await booking.update({ status, lessonId: booking.lessonId }, { transaction });
+      if (changed) {
+        await require('../services/notifications').bookingResolved(booking, transaction);
+        if (booking.lessonId)
+          await require('../services/notifications').lessonChanged(
+            booking.lessonId,
+            'created',
+            booking.id,
+            transaction
+          );
+      }
 
       return {
         id: booking.id,

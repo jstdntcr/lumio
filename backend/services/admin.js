@@ -155,6 +155,13 @@ async function updateUser(actorId, userId, body) {
     };
 
     await user.update(updates, { transaction });
+    if (revoked)
+      await require('./notifications').accountChanged(
+        user.id,
+        'role_updated',
+        +user.updatedAt,
+        transaction
+      );
     // Preserve former profiles and their lesson/parent links when changing a role.
     for (const [target, Model] of [
       ['tutor', Tutor],

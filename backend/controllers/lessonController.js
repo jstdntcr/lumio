@@ -125,6 +125,12 @@ exports.create = async (req, res, next) => {
 
       if (relationIds !== undefined) await record.setStudents(relationIds, { transaction });
 
+      await require('../services/notifications').lessonChanged(
+        record.id,
+        'created',
+        record.id,
+        transaction
+      );
       return record;
     });
     const result = await Lesson.findByPk(lesson.id, {
@@ -165,6 +171,12 @@ exports.update = async (req, res, next) => {
       await lesson.update(updates, { transaction });
 
       if (relationIds !== undefined) await lesson.setStudents(relationIds, { transaction });
+      await require('../services/notifications').lessonChanged(
+        lesson.id,
+        'updated',
+        +lesson.updatedAt,
+        transaction
+      );
     });
 
     const result = await Lesson.findByPk(lesson.id, {
@@ -195,7 +207,17 @@ exports.updateStatus = async (req, res, next) => {
 
     if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
 
-    await lesson.update({ status });
+    await sequelize.transaction(async (transaction) => {
+      await lesson.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      if (lesson.status === status) return;
+      await lesson.update({ status }, { transaction });
+      await require('../services/notifications').lessonChanged(
+        lesson.id,
+        status,
+        +lesson.updatedAt,
+        transaction
+      );
+    });
     await require('../realtime/events').publish('lesson:updated', {
       lessonId: lesson.id,
       status: lesson.status,

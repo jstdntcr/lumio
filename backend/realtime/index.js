@@ -161,7 +161,7 @@ exports.attach = (httpServer) => {
       for (const socket of io.sockets.sockets.values())
         if (socket.data.user.id === data.userId) socket.disconnect(true);
     }),
-    ...['chat:message', 'chat:read', 'chat:deleted'].map((type) =>
+    ...['chat:message', 'chat:updated', 'chat:read', 'chat:deleted'].map((type) =>
       events.subscribe(type, (data) => track(deliver(data.lessonId, type, data)))
     ),
     ...['lesson:updated', 'lesson:materials-updated'].map((type) =>

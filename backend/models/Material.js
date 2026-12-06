@@ -8,6 +8,7 @@ module.exports = (sequelize, DataTypes) => {
   Material.init(
     {
       storageKey: { type: DataTypes.STRING, allowNull: true, unique: true },
+      uploadedBy: { type: DataTypes.INTEGER, allowNull: true },
       title: {
         type: DataTypes.STRING,
         allowNull: false,

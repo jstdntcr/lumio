@@ -215,6 +215,13 @@ async function verify(token, code) {
       { transaction }
     );
 
+    if (setupRequired)
+      await require('./notifications').accountChanged(
+        user.id,
+        'mfa_enabled',
+        +user.updatedAt,
+        transaction
+      );
     const session = await require('./auth').loginSession(user.id, {
       transaction,
       mfaVerified: true,
@@ -295,6 +302,12 @@ async function regenerate(userId, code) {
       { transaction }
     );
 
+    await require('./notifications').accountChanged(
+      user.id,
+      'recovery_updated',
+      +user.updatedAt,
+      transaction
+    );
     return { recoveryCodes };
   });
 

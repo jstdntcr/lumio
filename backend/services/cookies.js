@@ -76,18 +76,22 @@ exports.setSession = (res, result) => {
   return body;
 };
 
-exports.origin = (req, res, next) => {
+exports.originOnly = (req, res, next) => {
   if (
     (req.headers.origin && !isAllowedOrigin(req.headers.origin)) ||
     req.headers['sec-fetch-site'] === 'cross-site'
   )
     return res.status(403).json({ error: 'Origin not allowed' });
 
-  if (!req.is('application/json'))
-    return res.status(415).json({ error: 'application/json required' });
-
   next();
 };
+
+exports.origin = (req, res, next) =>
+  exports.originOnly(req, res, () => {
+    if (!req.is('application/json'))
+      return res.status(415).json({ error: 'application/json required' });
+    next();
+  });
 
 exports.send = (res, result) => res.json(exports.setSession(res, result));
 

@@ -51,6 +51,9 @@ exports.send = async (user, lessonId, text, clientMessageId) => {
   }
 
   await events.publish('chat:message', message.toObject());
+  await require('./notifications')
+    .chatMessage(message)
+    .catch(() => console.error('Chat email enqueue failed'));
 
   return message;
 };
@@ -80,5 +83,30 @@ exports.markRead = async (user, lessonId, messageId) => {
     readAt: result.readBy.find((r) => r.userId === user.id)?.readAt,
   });
 
+  return result;
+};
+
+exports.edit = async (user, lessonId, messageId, text, expectedText) => {
+  ready();
+  await lessonAccess(user, lessonId, true);
+  const id = require('../controllers/documentValidation').mongoId(messageId);
+  if (
+    typeof text !== 'string' ||
+    !text.trim() ||
+    text.trim().length > 4000 ||
+    typeof expectedText !== 'string' ||
+    expectedText.length > 4000
+  )
+    throw fail('Invalid message text', 400);
+  const message = await ChatMessage.findOne({ _id: id, lessonId }).lean();
+  if (!message) throw fail('Message not found', 404);
+  if (message.senderId !== user.id) throw fail('Only the author can edit a message', 403);
+  const result = await ChatMessage.findOneAndUpdate(
+    { _id: id, lessonId, senderId: user.id, text: expectedText },
+    { $set: { text: text.trim(), editedAt: new Date() } },
+    { new: true, runValidators: true }
+  );
+  if (!result) throw fail('The message has changed. Reload and retry', 409);
+  await events.publish('chat:updated', result.toObject());
   return result;
 };
