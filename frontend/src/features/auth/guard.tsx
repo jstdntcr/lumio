@@ -10,14 +10,14 @@ export function RequireSession({ roles }: { roles?: Role[] }) {
 
   if (status === 'loading')
     return (
-      <main className="page">
+      <main id="main-content" tabIndex={-1} className="page">
         <LoadingState />
       </main>
     );
 
   if (status === 'unavailable')
     return (
-      <main className="page">
+      <main id="main-content" tabIndex={-1} className="page">
         <ErrorState retry={() => void bootstrapSession()} />
       </main>
     );

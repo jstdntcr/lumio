@@ -11,6 +11,21 @@ import type {
 } from './types';
 
 export const adminResources = {
+  retryAdminNotification: (id: number) =>
+    write(() => api.post(`/admin/notifications/${id}/retry`, {})),
+  exportAdminStats: async (days: number, format: 'csv' | 'json') =>
+    (await api.get<Blob>('/admin/stats/export', { params: { days, format }, responseType: 'blob' }))
+      .data,
+  adminEntities: async (params: Record<string, string>, signal?: AbortSignal) =>
+    (
+      await api.get<
+        Page<Record<string, unknown>> & {
+          columns: string[];
+          filters: string[];
+          options?: Record<string, string[]>;
+        }
+      >('/admin/entities', { params, signal })
+    ).data,
   adminUsers: async (params: Record<string, string | number | undefined>, signal?: AbortSignal) =>
     (await api.get<Page<AdminUser>>('/admin/users', { params, signal })).data,
   updateAdminUser: (

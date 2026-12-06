@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarCheck } from 'lucide-react';
 import type { Lesson } from '@/api/types';
 import { formatDate } from '@/i18n/dates';
 import { Button } from '@/components/ui/button';
 import { LessonCard } from './lesson-card';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, weekStart } from './dates';
 
 export function WeekControls({
   start,
@@ -17,7 +17,7 @@ export function WeekControls({
   const short = (date: Date) => formatDate(date, 'date').replace(/^[^,]+,\s*/, '');
 
   return (
-    <div className="grid max-w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2">
+    <div className="grid max-w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem] items-center gap-2">
       <Button
         variant="secondary"
         size="icon"
@@ -36,6 +36,15 @@ export function WeekControls({
         onClick={() => onChange(addDays(start, 7))}
       >
         <ChevronRight />
+      </Button>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={t('cab.currentWeek')}
+        title={t('cab.currentWeek')}
+        onClick={() => onChange(weekStart())}
+      >
+        <CalendarCheck aria-hidden />
       </Button>
     </div>
   );
@@ -56,10 +65,7 @@ export function WeekSchedule({
 
   return (
     <div className="space-y-3">
-      <div
-        className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7"
-        aria-label={t('cab.weekSchedule')}
-      >
+      <div className="grid gap-3" aria-label={t('cab.weekSchedule')}>
         {Array.from({ length: 7 }, (_, index) => {
           const date = addDays(start, index);
           const today = dayKey(date) === dayKey(new Date());
@@ -69,21 +75,30 @@ export function WeekSchedule({
             <section
               key={index}
               aria-label={formatDate(date, 'date')}
-              className={`min-w-0 space-y-3 border-t-2 pt-3 ${today ? 'border-primary' : 'border-border'}`}
+              className={`grid min-w-0 gap-4 rounded-md border p-4 md:grid-cols-[11rem_minmax(0,1fr)] ${today ? 'border-primary bg-primary/5' : 'border-border bg-card/30'}`}
             >
-              <h3 className="font-sans text-sm font-semibold">{formatDate(date, 'date')}</h3>
-              {items.length ? (
-                items.map((lesson) => (
-                  <LessonCard
-                    key={lesson.id}
-                    lesson={lesson}
-                    compact
-                    edit={onEdit ? () => onEdit(lesson) : undefined}
-                  />
-                ))
-              ) : (
-                <p className="py-3 text-sm text-muted-foreground">{t('cab.freeDay')}</p>
-              )}
+              <div>
+                <h3 className="font-sans text-base font-semibold">{formatDate(date, 'date')}</h3>
+                {today && (
+                  <p className="text-sm font-semibold text-accent-foreground">{t('cab.today')}</p>
+                )}
+              </div>
+              <div className="grid min-w-0 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+                {items.length ? (
+                  [...items]
+                    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
+                    .map((lesson) => (
+                      <LessonCard
+                        key={lesson.id}
+                        lesson={lesson}
+                        compact
+                        edit={onEdit ? () => onEdit(lesson) : undefined}
+                      />
+                    ))
+                ) : (
+                  <p className="py-3 text-sm text-muted-foreground">{t('cab.freeDay')}</p>
+                )}
+              </div>
             </section>
           );
         })}

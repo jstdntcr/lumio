@@ -1,3 +1,4 @@
+import { Form } from '@/components/ui/form';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -149,7 +150,7 @@ export function MfaFlow({ destination }: { destination: string }) {
           ) : null}
         </>
       )}
-      <form className="space-y-4" onSubmit={submit} aria-busy={pending}>
+      <Form className="space-y-4" onSubmit={submit} aria-busy={pending}>
         <div className="field">
           <label className="label" htmlFor="auth-code">
             {t(recovery ? 'auth.backupCode' : 'auth.authenticatorCode')}
@@ -178,7 +179,7 @@ export function MfaFlow({ destination }: { destination: string }) {
         >
           {t(pending ? 'auth.checking' : recovery ? 'auth.recover' : 'auth.confirm')}
         </Button>
-      </form>
+      </Form>
       {!challenge.setupRequired && (
         <Button
           variant="ghost"

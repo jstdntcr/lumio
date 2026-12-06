@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { Select } from '@/components/ui/select';
 import { useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -62,7 +64,7 @@ function ReviewEditor({
   });
 
   return (
-    <form
+    <Form
       className="space-y-4"
       aria-busy={mutation.isPending}
       onSubmit={(event) => {
@@ -90,7 +92,7 @@ function ReviewEditor({
         <label className="label" htmlFor="review-comment">
           {t('reviews.comment')}
         </label>
-        <textarea
+        <Textarea
           id="review-comment"
           required
           maxLength={5000}
@@ -120,7 +122,7 @@ function ReviewEditor({
           </Button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -285,10 +287,10 @@ function ReviewItem({
         </div>
       ))}
       {replying && (
-        <form onSubmit={submit} className="space-y-3">
+        <Form onSubmit={submit} className="space-y-3">
           <label className="label block">
             {t('reviews.replyText')}
-            <textarea
+            <Textarea
               required
               rows={3}
               maxLength={2000}
@@ -301,7 +303,7 @@ function ReviewItem({
           <Button type="submit" disabled={!reply.trim() || mutation.isPending}>
             {t('reviews.sendReply')}
           </Button>
-        </form>
+        </Form>
       )}
       {mutation.error && !axios.isCancel(mutation.error) && (
         <p role="alert" className="text-destructive">

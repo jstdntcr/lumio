@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Lesson } from '@/api/types';
 import { dateTime } from '@/lib/utils';
+import { formatDate } from '@/i18n/dates';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,7 +43,9 @@ export function LessonCard({
           {t(statusLabels[lesson.status])}
         </Badge>
         <time className="text-sm" dateTime={lesson.scheduledAt}>
-          {dateTime(lesson.scheduledAt)}
+          {compact
+            ? `${formatDate(lesson.scheduledAt, 'time')} – ${formatDate(new Date(Date.parse(lesson.scheduledAt) + lesson.durationMinutes * 60000), 'time')}`
+            : dateTime(lesson.scheduledAt)}
         </time>
       </div>
       <h2

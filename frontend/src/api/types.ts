@@ -119,6 +119,8 @@ export interface Lesson {
 }
 
 export interface Material {
+  uploadedBy?: number | null;
+  uploader?: { id: number; name: string | null } | null;
   id: number;
   title: string;
   description: string | null;
@@ -315,6 +317,7 @@ export interface MaterialDraft {
 }
 
 export interface ChatMessage {
+  editedAt?: string | null;
   _id: string;
   lessonId: number;
   senderId: number;

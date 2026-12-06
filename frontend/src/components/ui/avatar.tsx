@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cn, initials, safeExternalUrl } from '@/lib/utils';
+import { cn, initials, safeAvatarUrl } from '@/lib/utils';
 
 export function Avatar({
   name,
@@ -11,7 +11,7 @@ export function Avatar({
   className?: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const src = url ? safeExternalUrl(url) : null;
+  const src = url ? safeAvatarUrl(url) : null;
   const classes = cn(
     'inline-grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground',
     className

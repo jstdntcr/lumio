@@ -1,3 +1,5 @@
+import { DateTimeInput } from '@/components/ui/date-time-input';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -123,7 +125,7 @@ export function BookingResolution({
       }
       descriptionClassName="text-muted-foreground"
     >
-      <form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending}>
+      <Form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending}>
         {accept ? (
           <>
             <Select
@@ -189,15 +191,12 @@ export function BookingResolution({
                   />
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="accept-time">
-                    {t('booking.when')}
-                  </label>
-                  <Input
+                  <p className="label">{t('booking.when')}</p>
+                  <DateTimeInput
                     id="accept-time"
                     required
-                    type="datetime-local"
                     value={when}
-                    onChange={(e) => setWhen(e.target.value)}
+                    onChange={setWhen}
                     disabled={mutation.isPending}
                   />
                 </div>
@@ -236,7 +235,7 @@ export function BookingResolution({
         <Button type="submit" className="w-full" disabled={mutation.isPending}>
           {t(mutation.isPending ? 'cab.saving' : 'cab.confirm')}
         </Button>
-      </form>
+      </Form>
     </FormDialog>
   );
 }

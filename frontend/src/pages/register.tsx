@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -172,7 +174,7 @@ export default function RegisterPage() {
                 </Button>
               </div>
             ) : (
-              <form onSubmit={submit} className="space-y-5" aria-busy={pending}>
+              <Form onSubmit={submit} className="space-y-5" aria-busy={pending}>
                 <div className="field">
                   <label htmlFor="register-name" className="label">
                     {t('auth.fullName')}
@@ -302,7 +304,7 @@ export default function RegisterPage() {
                       <label htmlFor="register-goal" className="label">
                         {t('auth.goal')}
                       </label>
-                      <textarea
+                      <Textarea
                         id="register-goal"
                         maxLength={2000}
                         rows={3}
@@ -335,7 +337,7 @@ export default function RegisterPage() {
                     {t(pending ? 'auth.creating' : 'auth.registerSubmit')}
                   </Button>
                 </div>
-              </form>
+              </Form>
             )}
             {step === 1 && (
               <GoogleButton role={role} destination={destination} disabled={pending} />
@@ -343,6 +345,15 @@ export default function RegisterPage() {
             <Link to="/login" state={{ from: destination }} className="landing-text-link">
               {t('auth.haveAccount')}
             </Link>
+            <p className="text-sm text-muted-foreground">
+              <Link className="underline underline-offset-4" to="/terms">
+                {t('help.terms')}
+              </Link>{' '}
+              ·{' '}
+              <Link className="underline underline-offset-4" to="/privacy">
+                {t('help.privacy')}
+              </Link>
+            </p>
           </>
         )}
       </Card>

@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn, displayName } from '@/lib/utils';
 import { useRealtime } from '@/lib/realtime';
+import { HelpLinks } from '@/components/help-links';
 const roles: Record<Role, string> = {
   student: 'Кабинет ученика',
   tutor: 'Кабинет репетитора',
@@ -49,6 +50,7 @@ export function CabinetLayout() {
       ? [
           { to: '/admin', label: t('admin.stats'), icon: BarChart3 },
           { to: '/admin/users', label: t('admin.users'), icon: Users },
+          { to: '/admin/entities', label: t('admin.entities'), icon: FolderOpen },
           { to: '/admin/subjects', label: t('admin.subjects'), icon: BookOpen },
           {
             to: '/admin/lessons',
@@ -135,19 +137,24 @@ export function CabinetLayout() {
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 md:px-8 xl:px-10">
+        <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-5 pt-5 md:px-8 lg:flex lg:flex-wrap lg:justify-between xl:px-10">
           <div className="lg:hidden">
             <Brand />
           </div>
           <p className="hidden text-sm text-muted-foreground lg:block">
             {formatDate(new Date(), 'date')}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <PreferenceControls />
-            <span className="text-sm text-muted-foreground" role="status">
+          <div className="contents lg:flex lg:flex-wrap lg:items-center lg:gap-2">
+            <div className="order-2 col-span-2 lg:order-none">
+              <PreferenceControls className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)] sm:flex" />
+            </div>
+            <span
+              className="order-3 col-span-2 text-sm text-muted-foreground lg:order-none"
+              role="status"
+            >
               {connected ? t('На связи') : t('Нет соединения')}
             </span>
-            <Button variant="ghost" asChild className="hidden sm:inline-flex">
+            <Button variant="ghost" asChild className="hidden lg:inline-flex">
               <Link to="/tutors">
                 <BookOpen />
                 {t('Репетиторы')}
@@ -156,7 +163,7 @@ export function CabinetLayout() {
             <Dialog open={menu} onOpenChange={setMenu}>
               <DialogTrigger asChild>
                 <Button
-                  className="lg:hidden"
+                  className="justify-self-end lg:hidden"
                   variant="secondary"
                   size="icon"
                   aria-label={t('Открыть навигацию')}
@@ -187,6 +194,9 @@ export function CabinetLayout() {
         <main id="main-content" tabIndex={-1} className="page">
           <Outlet />
         </main>
+        <footer className="px-4 pb-6 md:px-8 xl:px-10">
+          <HelpLinks />
+        </footer>
       </div>
       <Dialog
         open={confirm}

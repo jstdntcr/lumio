@@ -1,3 +1,5 @@
+import { randomUUID } from '@/lib/uuid';
+
 // This is an identifier, never an access/refresh token. sessionStorage survives this tab's reloads.
 const key = 'lumio_tab_id';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -16,7 +18,7 @@ const callback =
     : null;
 let id = callback && uuid.test(callback) ? callback : saved();
 
-if (!id || !uuid.test(id)) id = crypto.randomUUID();
+if (!id || !uuid.test(id)) id = randomUUID();
 // The non-secret identifier bridges localhost/127.0.0.1 OAuth redirects. Remove it before routing.
 if (callback && uuid.test(callback))
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -36,7 +38,7 @@ let release: (() => void) | undefined;
 let channel: BroadcastChannel | undefined;
 
 function fresh() {
-  id = crypto.randomUUID();
+  id = randomUUID();
   remember();
 }
 
@@ -65,7 +67,7 @@ async function claimLock(): Promise<string> {
 function claimChannel(): Promise<string> {
   if (typeof BroadcastChannel === 'undefined') return Promise.resolve(id!);
 
-  const nonce = crypto.randomUUID();
+  const nonce = randomUUID();
   let established = false;
 
   channel = new BroadcastChannel('lumio-auth-tabs');

@@ -1,3 +1,5 @@
+import { EntityId } from '@/components/entity-id';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -56,7 +58,7 @@ function LessonStatusEditor({ lesson, onClose }: { lesson: Lesson; onClose: () =
       pending={mutation.isPending}
       onClose={onClose}
     >
-      <form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
+      <Form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
         <p className="break-words font-semibold">{lesson.topic}</p>
         <p className="text-sm">
           {lesson.tutor?.name} · {lesson.students.map((student) => student.name).join(', ')}
@@ -86,7 +88,7 @@ function LessonStatusEditor({ lesson, onClose }: { lesson: Lesson; onClose: () =
             {t(mutation.isPending ? 'cab.saving' : 'cab.confirm')}
           </Button>
         </div>
-      </form>
+      </Form>
     </AdminDialog>
   );
 }
@@ -226,7 +228,7 @@ export function AdminLessons() {
           {t('admin.invalidDates')}
         </p>
       ) : query.isPending ? (
-        <LoadingState />
+        <LoadingState variant="table" />
       ) : query.isError ? (
         <ErrorState retry={() => void query.refetch()} />
       ) : (
@@ -256,6 +258,7 @@ export function AdminLessons() {
                     <tr key={lesson.id}>
                       <td>
                         <p className="font-semibold break-words">{lesson.topic}</p>
+                        <EntityId value={lesson.id} />
                         <p className="text-sm text-muted-foreground">
                           {lesson.subject?.name || t('cab.withoutSubject')}
                         </p>

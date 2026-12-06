@@ -1,3 +1,4 @@
+import { Form } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Slider } from '@/components/ui/slider';
 import { Select } from '@/components/ui/select';
@@ -107,9 +108,9 @@ export function FilterPanel({
           onValueChange={(value) => onChange({ city: value || undefined })}
         />
       </div>
-      <form onSubmit={prices} className="space-y-3">
+      <Form onSubmit={prices} className="space-y-3">
         <p className="font-semibold">{t('catalog.price', { currency })}</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
           <div className="field">
             <label className="label" htmlFor={`${uid}-min`}>
               {t('catalog.from')}
@@ -159,7 +160,7 @@ export function FilterPanel({
         <Button type="submit" size="sm" variant="secondary" className="w-full">
           {t('catalog.applyPrice')}
         </Button>
-      </form>
+      </Form>
       <div className="field">
         <label className="label" htmlFor={`${uid}-rating`}>
           {t('catalog.minRating')}

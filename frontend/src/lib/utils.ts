@@ -31,3 +31,9 @@ export function safeExternalUrl(value: string) {
     return null;
   }
 }
+
+export function safeAvatarUrl(value: string) {
+  return /^\/api\/avatars\/[1-9]\d*-[-a-f0-9]{36}\.webp$/.test(value)
+    ? value
+    : safeExternalUrl(value);
+}

@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +20,6 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
   const role = data.user.role;
   const source = data.tutor || data.student;
   const [name, setName] = useState(data.user.name || '');
-  const [avatar, setAvatar] = useState(data.user.avatarUrl || '');
   const [phone, setPhone] = useState(source?.phone || '');
   const [goal, setGoal] = useState(data.student?.goal || '');
   const [grade, setGrade] = useState(String(data.student?.grade || ''));
@@ -84,7 +85,6 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
     try {
       await mutation.mutateAsync({
         name: name.trim(),
-        avatarUrl: avatar.trim() || null,
         profile,
       });
     } catch {
@@ -96,7 +96,7 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
 
   return (
     <Card>
-      <form onSubmit={save} className="grid gap-4 lg:grid-cols-2" aria-busy={mutation.isPending}>
+      <Form onSubmit={save} className="grid gap-4 lg:grid-cols-2" aria-busy={mutation.isPending}>
         {data.tutor?.onboardingRequired && (
           <p className="lg:col-span-2" role="status">
             {t('cab.completeTutorProfile')}
@@ -112,20 +112,6 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
             maxLength={255}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            disabled={mutation.isPending}
-          />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="profile-avatar">
-            {t('cab.avatarUrl')}
-          </label>
-          <Input
-            id="profile-avatar"
-            type="url"
-            maxLength={255}
-            placeholder="https://"
-            value={avatar}
-            onChange={(e) => setAvatar(e.target.value)}
             disabled={mutation.isPending}
           />
         </div>
@@ -164,7 +150,7 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
               <label className="label" htmlFor="profile-goal">
                 {t('auth.goal')}
               </label>
-              <textarea
+              <Textarea
                 id="profile-goal"
                 rows={3}
                 maxLength={2000}
@@ -246,7 +232,7 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
               <label className="label" htmlFor="profile-bio">
                 {t('cab.bio')}
               </label>
-              <textarea
+              <Textarea
                 id="profile-bio"
                 rows={5}
                 maxLength={10000}
@@ -278,7 +264,7 @@ export function ProfileForm({ data, subjects }: { data: Profile; subjects: Subje
             {t(mutation.isPending ? 'cab.saving' : 'cab.save')}
           </Button>
         </div>
-      </form>
+      </Form>
     </Card>
   );
 }

@@ -6,6 +6,8 @@ import { useSession } from '@/features/auth/store';
 import { PageHeader, LoadingState, ErrorState, EmptyState } from '@/components/states';
 import { Select } from '@/components/ui/select';
 import { BookingList, bookingLabels } from '@/features/cabinet/booking-list';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 
 export default function BookingsPage() {
   const { t } = useTranslation();
@@ -39,7 +41,21 @@ export default function BookingsPage() {
       ) : items.length ? (
         <BookingList bookings={items} canResolve={role === 'tutor'} />
       ) : (
-        <EmptyState title={t('cab.noBookings')} description={t('cab.noBookingsHint')} />
+        <EmptyState
+          title={t('cab.noBookings')}
+          description={t('cab.noBookingsHint')}
+          action={
+            status ? (
+              <Button variant="secondary" onClick={() => setStatus('')}>
+                {t('polish.clearFilters')}
+              </Button>
+            ) : role === 'student' ? (
+              <Button asChild>
+                <Link to="/tutors">{t('Найти репетитора')}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
       )}
     </>
   );

@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +10,8 @@ import type { RoomState } from './client';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { dateTime } from '@/lib/utils';
+import { randomUUID } from '@/lib/uuid';
+import { Pencil } from 'lucide-react';
 
 export function ChatPanel({
   lessonId,
@@ -23,6 +27,11 @@ export function ChatPanel({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [newMessages, setNewMessages] = useState(false);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [draft, setDraft] = useState('');
+  const [editPending, setEditPending] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [edits, setEdits] = useState<Record<string, ChatMessage>>({});
   const lock = useRef(false);
   const retry = useRef<{ text: string; id: string } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -51,12 +60,20 @@ export function ChatPanel({
     for (const page of query.data?.pages || [])
       for (const message of page.items) map.set(message._id, message);
 
-    for (const message of state.messages) map.set(message._id, message);
+    for (const message of [...state.messages, ...Object.values(edits)]) {
+      const current = map.get(message._id);
+      if (
+        !current ||
+        Date.parse(message.updatedAt || message.createdAt) >=
+          Date.parse(current.updatedAt || current.createdAt)
+      )
+        map.set(message._id, message);
+    }
 
     for (const id of state.deleted) map.delete(id);
 
     return [...map.values()].sort((a, b) => a._id.localeCompare(b._id));
-  }, [query.data, state.messages, state.deleted]);
+  }, [query.data, state.messages, state.deleted, edits]);
 
   useEffect(() => {
     const node = scroller.current;
@@ -123,7 +140,7 @@ export function ChatPanel({
     if (lock.current || !value || value.length > 4000) return;
 
     if (!retry.current || retry.current.text !== value)
-      retry.current = { text: value, id: crypto.randomUUID() };
+      retry.current = { text: value, id: randomUUID() };
 
     lock.current = true;
     setPending(true);
@@ -192,15 +209,89 @@ export function ChatPanel({
               className={`min-w-0 space-y-1 border-l-2 py-1 pl-3 ${message.senderId === user.id ? 'border-primary' : 'border-border'}`}
             >
               <p className="break-words text-sm font-semibold">{message.senderName}</p>
-              <p className="break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {message.text}
-              </p>
+              {editing?._id === message._id ? (
+                <Form
+                  className="space-y-2 py-2"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (editPending) return;
+                    setEditPending(true);
+                    setEditError('');
+                    try {
+                      const result = await resources.editMessage(
+                        lessonId,
+                        message._id,
+                        draft,
+                        editing.text
+                      );
+                      setEdits((values) => ({ ...values, [result._id]: result }));
+                      setEditing(null);
+                      void query.refetch();
+                    } catch (error) {
+                      setEditError(errorMessage(error));
+                    } finally {
+                      setEditPending(false);
+                    }
+                  }}
+                >
+                  <label className="sr-only" htmlFor="edit-message">
+                    {t('chat.edit')}
+                  </label>
+                  <Textarea
+                    id="edit-message"
+                    required
+                    maxLength={4000}
+                    className="min-h-24 w-full rounded-md border bg-background p-3"
+                    value={draft}
+                    disabled={editPending}
+                    onChange={(event) => setDraft(event.target.value)}
+                  />
+                  {editError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {editError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm" disabled={editPending}>
+                      {t('cab.save')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={editPending}
+                      onClick={() => setEditing(null)}
+                    >
+                      {t('chat.cancel')}
+                    </Button>
+                  </div>
+                </Form>
+              ) : (
+                <p className="break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {message.text}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 <time dateTime={message.createdAt}>{dateTime(message.createdAt)}</time>
+                {message.editedAt && ` · ${t('chat.edited')}`}
                 {message.senderId === user.id &&
                   message.readBy.some((item) => item.userId !== user.id) &&
                   ` · ${t('room.read')}`}
               </p>
+              {canWrite && message.senderId === user.id && editing?._id !== message._id && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${t('chat.edit')}: ${message.text.slice(0, 40)}`}
+                  onClick={() => {
+                    setEditing(message);
+                    setDraft(message.text);
+                    setEditError('');
+                  }}
+                >
+                  <Pencil aria-hidden />
+                  {t('chat.edit')}
+                </Button>
+              )}
             </li>
           ))}
         </ol>
@@ -221,11 +312,11 @@ export function ChatPanel({
         </Button>
       )}
       {canWrite ? (
-        <form onSubmit={send} className="space-y-3 border-t p-4" aria-busy={pending}>
+        <Form onSubmit={send} className="space-y-3 border-t p-4" aria-busy={pending}>
           <label htmlFor="lesson-message" className="sr-only">
             {t('room.message')}
           </label>
-          <textarea
+          <Textarea
             id="lesson-message"
             rows={3}
             maxLength={4000}
@@ -249,7 +340,7 @@ export function ChatPanel({
           <Button type="submit" className="w-full" disabled={pending || !text.trim()}>
             {t(pending ? 'room.sending' : 'room.send')}
           </Button>
-        </form>
+        </Form>
       ) : (
         <p className="border-t p-4 text-sm text-muted-foreground">{t('room.readOnlyChat')}</p>
       )}

@@ -30,6 +30,9 @@ import { write } from './write';
 export { recordingAudio } from './recordings';
 
 export const resources = {
+  uploadAvatar: (body: FormData) =>
+    write(() => api.post<User>('/profile/avatar', body, { timeout: 60000 })),
+  deleteAvatar: () => write(() => api.delete<User>('/profile/avatar', { data: {} })),
   ...adminResources,
   ...recordingResources,
   rtcConfig: async (id: number, signal?: AbortSignal) =>
@@ -47,6 +50,10 @@ export const resources = {
         text,
         clientMessageId,
       })
+    ),
+  editMessage: (lessonId: number, messageId: string, text: string, expectedText: string) =>
+    write(() =>
+      api.patch<ChatMessage>(`/lessons/${lessonId}/messages/${messageId}`, { text, expectedText })
     ),
   readMessage: (id: number, messageId: string) =>
     write(() => api.put<ChatMessage>(`/lessons/${id}/messages/${messageId}/read`, {})),

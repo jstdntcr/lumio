@@ -1,3 +1,6 @@
+import { Textarea } from '@/components/ui/textarea';
+import { DateTimeInput } from '@/components/ui/date-time-input';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -109,7 +112,7 @@ export function LessonEditor({
       )}
       description={t(confirm ? 'cab.confirmStatus' : 'cab.lessonEditorHint')}
     >
-      <form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
+      <Form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
         {confirm ? (
           <p className="font-semibold">{lesson?.topic}</p>
         ) : (
@@ -147,15 +150,13 @@ export function LessonEditor({
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="field">
-                <label className="label" htmlFor="lesson-time">
-                  {t('booking.when')}
-                </label>
-                <Input
+                <p className="label">{t('booking.when')}</p>
+                <DateTimeInput
                   id="lesson-time"
-                  type="datetime-local"
+
                   required
                   value={when}
-                  onChange={(e) => setWhen(e.target.value)}
+                  onChange={setWhen}
                   disabled={mutation.isPending}
                 />
               </div>
@@ -207,7 +208,7 @@ export function LessonEditor({
               <label className="label" htmlFor="lesson-notes">
                 {t('cab.notes')}
               </label>
-              <textarea
+              <Textarea
                 id="lesson-notes"
                 rows={3}
                 maxLength={5000}
@@ -262,7 +263,7 @@ export function LessonEditor({
             {t(mutation.isPending ? 'cab.saving' : confirm ? 'cab.confirm' : 'cab.save')}
           </Button>
         </div>
-      </form>
+      </Form>
     </FormDialog>
   );
 }

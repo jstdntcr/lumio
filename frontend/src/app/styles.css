@@ -3,6 +3,7 @@
 @import 'tailwindcss';
 @custom-variant dark (&:is(.dark *));
 :root {
+  color-scheme: light;
   --background: #f5ead8;
   --foreground: #201e1d;
   --card: #ebddc5;
@@ -16,6 +17,8 @@
   --accent: #fff2eb;
   --accent-foreground: #643312;
   --destructive: #a32c2c;
+  --destructive-foreground: #ffffff;
+  --control: #8b7861;
   --border: #cec1ad;
   --ring: #8c491a;
   --popover: #f9f4ed;
@@ -25,6 +28,7 @@
   --font-heading: 'Merriweather Variable', Georgia, serif;
 }
 .dark {
+  color-scheme: dark;
   --background: #1b1815;
   --foreground: #f3eadb;
   --card: #26221e;
@@ -38,6 +42,8 @@
   --accent: #3b2617;
   --accent-foreground: #ffc6a5;
   --destructive: #ff9b93;
+  --destructive-foreground: #30100d;
+  --control: #9d8e78;
   --border: #5a5248;
   --ring: #f6a06b;
   --popover: #2c2823;
@@ -57,6 +63,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-control: var(--control);
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-popover: var(--popover);
@@ -73,6 +81,14 @@
   }
   body {
     @apply m-0 bg-background font-sans text-base leading-relaxed text-foreground antialiased;
+  }
+  textarea,
+  input[type='radio'] {
+    border-color: var(--control);
+  }
+  textarea {
+    max-width: 100%;
+    min-width: 0;
   }
   h1,
   h2,
@@ -100,6 +116,21 @@
   }
 }
 @layer components {
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 1rem;
+    z-index: 100;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--control);
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    transform: translateY(calc(-100% - 1rem));
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
   .site-width {
     @apply mx-auto w-full max-w-[112rem] px-4 md:px-8 xl:px-10;
   }
@@ -121,6 +152,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -433,4 +465,27 @@
 }
 .admin-table tbody tr:hover {
   background: color-mix(in srgb, var(--color-muted) 50%, transparent);
+}
+
+.landing-surface {
+  background: color-mix(in srgb, var(--background) 96%, #000);
+}
+@layer utilities {
+  input:focus-visible,
+  textarea:focus-visible,
+  [role='combobox']:focus-visible {
+    outline-offset: -2px;
+  }
+  .field {
+    min-width: 0;
+  }
+  input[type='number'] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+input[aria-invalid='true']:focus-visible,
+textarea[aria-invalid='true']:focus-visible,
+[role='combobox'][aria-invalid='true']:focus-visible {
+  outline-color: var(--destructive);
 }

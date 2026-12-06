@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { Select } from '@/components/ui/select';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -10,7 +12,7 @@ import { queryClient } from '@/lib/query-client';
 import { dateTime } from '@/lib/utils';
 import { TutorPrice } from '@/components/tutor-price';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateTimeInput } from '@/components/ui/date-time-input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function localDateTime(date: Date) {
@@ -56,7 +58,11 @@ export function BookingDialog({
 
     const time = new Date(when);
 
-    if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) {
+    if (
+      !Number.isFinite(time.getTime()) ||
+      time.getTime() <= Date.now() ||
+      time.getTime() > Date.now() + 366 * 86400000
+    ) {
       setValidation('booking.future');
 
       return;
@@ -117,7 +123,7 @@ export function BookingDialog({
             </Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-5" aria-busy={mutation.isPending}>
+          <Form onSubmit={submit} className="space-y-5" aria-busy={mutation.isPending}>
             <div className="field">
               <label htmlFor="booking-subject" className="label">
                 {t('booking.subject')}
@@ -136,25 +142,23 @@ export function BookingDialog({
               />
             </div>
             <div className="field">
-              <label htmlFor="booking-time" className="label">
-                {t('booking.when')}
-              </label>
-              <Input
+              <p className="label">{t('booking.when')}</p>
+              <DateTimeInput
                 id="booking-time"
-                type="datetime-local"
                 required
                 min={localDateTime(new Date(Date.now() + 60000))}
+                max={localDateTime(new Date(Date.now() + 366 * 86400000))}
                 value={when}
-                onChange={(e) => setWhen(e.target.value)}
+                onChange={setWhen}
                 disabled={mutation.isPending}
               />
-              <p className="text-sm text-muted-foreground">{t('booking.localTime')}</p>
+              <p className="text-sm text-muted-foreground">{t('booking.dateLimit')}</p>
             </div>
             <div className="field">
               <label htmlFor="booking-message" className="label">
                 {t('booking.goal')}
               </label>
-              <textarea
+              <Textarea
                 id="booking-message"
                 required
                 maxLength={2000}
@@ -189,7 +193,7 @@ export function BookingDialog({
             <Button type="submit" className="w-full" disabled={mutation.isPending}>
               {t(mutation.isPending ? 'booking.sending' : 'booking.submit')}
             </Button>
-          </form>
+          </Form>
         )}
       </DialogContent>
     </Dialog>

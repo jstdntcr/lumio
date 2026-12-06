@@ -5,11 +5,13 @@ import { AdminUsers } from '@/features/admin/users';
 import { AdminSubjects } from '@/features/admin/subjects';
 import { AdminLessons } from '@/features/admin/lessons';
 import { AdminStatistics } from '@/features/admin/statistics';
+import { AdminEntities } from '@/features/admin/entities';
 const sections = {
   users: AdminUsers,
   subjects: AdminSubjects,
   lessons: AdminLessons,
   stats: AdminStatistics,
+  entities: AdminEntities,
 };
 
 export default function AdminPage() {

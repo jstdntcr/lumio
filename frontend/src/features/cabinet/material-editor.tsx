@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -120,7 +122,7 @@ export function MaterialEditor({
       title={t(material ? 'cab.attachMaterial' : 'cab.addMaterial')}
       description={material ? material.title : t('cab.materialHint')}
     >
-      <form onSubmit={submit} aria-busy={mutation.isPending}>
+      <Form onSubmit={submit} aria-busy={mutation.isPending}>
         <fieldset disabled={mutation.isPending} className="space-y-4">
           {!material && (
             <>
@@ -196,7 +198,7 @@ export function MaterialEditor({
                 <label className="label" htmlFor="material-description">
                   {t('cab.description')}
                 </label>
-                <textarea
+                <Textarea
                   id="material-description"
                   maxLength={5000}
                   rows={3}
@@ -263,7 +265,7 @@ export function MaterialEditor({
             {t(mutation.isPending ? 'cab.saving' : 'cab.save')}
           </Button>
         </fieldset>
-      </form>
+      </Form>
     </FormDialog>
   );
 }

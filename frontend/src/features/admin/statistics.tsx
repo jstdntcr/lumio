@@ -1,4 +1,7 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { Download } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { errorMessage } from '@/api/client';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -61,6 +64,28 @@ function Chart({
 
 export function AdminStatistics() {
   const { t, i18n } = useTranslation();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  async function download(format: 'csv' | 'json') {
+    if (exporting) return;
+    setExporting(true);
+    setExportError('');
+    try {
+      const blob = await resources.exportAdminStats(days, format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `lumio-statistics-${days}-days.${format}`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (error) {
+      setExportError(errorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  }
   const [params, setParams] = useSearchParams();
   const days = ['7', '30', '90'].includes(params.get('days') || '')
     ? Number(params.get('days'))
@@ -75,6 +100,24 @@ export function AdminStatistics() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">
+        {(['csv', 'json'] as const).map((format) => (
+          <Button
+            key={format}
+            variant="secondary"
+            disabled={exporting || !query.data}
+            onClick={() => void download(format)}
+          >
+            <Download aria-hidden />
+            {t('admin.export')} {format.toUpperCase()}
+          </Button>
+        ))}
+      </div>
+      {exportError && (
+        <p role="alert" className="text-destructive">
+          {exportError}
+        </p>
+      )}
       <div className="field max-w-xs">
         <label className="label" htmlFor="admin-stat-period">
           {t('admin.period')}

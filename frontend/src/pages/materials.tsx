@@ -14,6 +14,8 @@ import { PageHeader, EmptyState, ErrorState, LoadingState } from '@/components/s
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { EntityId } from '@/components/entity-id';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MaterialEditor } from '@/features/cabinet/material-editor';
 import { refreshCabinet } from '@/features/cabinet/queries';
@@ -43,6 +45,17 @@ export default function MaterialsPage() {
   });
   const subject = params.get('subjectId') || '';
   const lesson = params.get('lessonId') || '';
+  const uploader = params.get('uploadedBy') || '';
+  const type = params.get('type') || '';
+  const materialId = params.get('id') || '';
+  const search = params.get('search') || '';
+  const uploaders = [
+    ...new Map(
+      (query.data || []).flatMap((item) =>
+        item.uploader ? [[item.uploader.id, item.uploader] as const] : []
+      )
+    ).values(),
+  ];
   const subjects = [
     ...new Map(
       (query.data || []).flatMap((item) =>
@@ -61,6 +74,12 @@ export default function MaterialsPage() {
     query.data?.filter(
       (item) =>
         (!subject || item.subject?.id === Number(subject)) &&
+        (role !== 'admin' ||
+          ((!uploader ||
+            (uploader === 'unknown' ? !item.uploadedBy : item.uploadedBy === Number(uploader))) &&
+            (!type || item.type === type) &&
+            (!materialId || item.id === Number(materialId)) &&
+            (!search || item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())))) &&
         (!lesson || item.lessons.some((value) => value.id === Number(lesson)))
     ) || [];
   const opened = editor || (params.get('create') === '1' ? 'new' : null);
@@ -103,6 +122,58 @@ export default function MaterialsPage() {
         )}
       </div>
       <div className="flex flex-wrap gap-3">
+        {role === 'admin' && (
+          <>
+            <div className="field">
+              <label className="label" htmlFor="material-id">
+                ID
+              </label>
+              <Input
+                id="material-id"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                value={materialId}
+                onChange={(event) => change('id', event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="material-search">
+                {t('admin.search')}
+              </label>
+              <Input
+                id="material-search"
+                maxLength={120}
+                value={search}
+                onChange={(event) => change('search', event.target.value)}
+              />
+            </div>
+            <Select
+              aria-label={t('materials.uploader')}
+              value={uploader}
+              onValueChange={(value) => change('uploadedBy', value)}
+              options={[
+                { value: '', label: t('materials.allUploaders') },
+                { value: 'unknown', label: t('materials.unknownUploader') },
+                ...uploaders.map((item) => ({
+                  value: String(item.id),
+                  label: `${item.name || t('Пользователь')} · #${item.id}`,
+                })),
+              ]}
+            />
+            <Select
+              aria-label={t('materials.type')}
+              value={type}
+              onValueChange={(value) => change('type', value)}
+              options={[
+                { value: '', label: t('materials.allTypes') },
+                ...['file', 'link', 'video'].map((value) => ({
+                  value,
+                  label: t(`materials.${value}`),
+                })),
+              ]}
+            />
+          </>
+        )}
         <Select
           aria-label={t('booking.subject')}
           value={subject}
@@ -142,6 +213,17 @@ export default function MaterialsPage() {
               <Card key={material.id} className="flex min-w-0 flex-col gap-4">
                 <FileText aria-hidden />
                 <h2 className="section-title break-words">{material.title}</h2>
+                {role === 'admin' && (
+                  <div className="flex flex-wrap gap-2">
+                    <EntityId value={material.id} />
+                    {material.uploader && (
+                      <span className="text-sm text-muted-foreground">
+                        {t('materials.uploader')}: {material.uploader.name}{' '}
+                        <EntityId value={material.uploader.id} />
+                      </span>
+                    )}
+                  </div>
+                )}
                 <p className="text-sm text-muted-foreground">
                   {[
                     material.subject?.name,

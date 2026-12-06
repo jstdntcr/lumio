@@ -1,7 +1,9 @@
+import { SkipLink } from '@/components/skip-link';
 import { t } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { Component, lazy, Suspense, useEffect, type ReactNode, type ComponentType } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { useSession } from '@/features/auth/store';
 import { PageTransition } from '@/components/page-transition';
 import { RequireSession } from '@/features/auth/guard';
 import { PublicLayout } from '@/layouts/public';
@@ -13,6 +15,8 @@ const CabinetLayout = lazy(() =>
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 const Home = lazy(() => import('@/pages/home'));
+const Help = lazy(() => import('@/pages/help'));
+const Policy = lazy(() => import('@/pages/policy'));
 const Login = lazy(() => import('@/pages/login'));
 const Tutors = lazy(() => import('@/pages/tutors'));
 const Tutor = lazy(() => import('@/pages/tutor'));
@@ -114,26 +118,36 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
 }
 
+function LandingRoute() {
+  const { status, user } = useSession();
+  if (status === 'loading')
+    return (
+      <div className="page">
+        <LoadingState />
+      </div>
+    );
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
+  return page(Home);
+}
+
 export function AppRouter() {
   useTranslation();
 
   return (
     <AppErrorBoundary>
       <BrowserRouter useTransitions={false}>
-        <a
-          href="#main-content"
-          className="sr-only fixed top-2 left-2 z-50 rounded-full bg-background p-4 focus:not-sr-only"
-        >
-          {t('К содержимому')}
-        </a>
+        <SkipLink />
         <RouteEffects />
         <Routes>
           <Route element={<PublicLayout />}>
-            <Route index element={page(Home)} />
+            <Route index element={<LandingRoute />} />
             <Route path="login" element={page(Login)} />
             <Route path="register" element={page(Register)} />
             <Route path="auth/callback" element={page(AuthCallback)} />
             <Route path="tutors" element={page(Tutors)} />
+            <Route path="help" element={page(Help)} />
+            <Route path="terms" element={page(Policy)} />
+            <Route path="privacy" element={page(Policy)} />
             <Route path="tutors/:id" element={page(Tutor)} />
             <Route path="forbidden" element={page(Forbidden)} />
             {import.meta.env.DEV && <Route path="dev/ui" element={page(UiPreview)} />}

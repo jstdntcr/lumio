@@ -1,3 +1,6 @@
+import { EntityId } from '@/components/entity-id';
+import { Textarea } from '@/components/ui/textarea';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +83,7 @@ function SubjectEditor({
       pending={mutation.isPending}
       onClose={onClose}
     >
-      <form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
+      <Form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
         {remove ? (
           <p className="break-words font-semibold">{subject!.name}</p>
         ) : (
@@ -102,7 +105,7 @@ function SubjectEditor({
               <label className="label" htmlFor="admin-subject-description">
                 {t('admin.description')}
               </label>
-              <textarea
+              <Textarea
                 id="admin-subject-description"
                 rows={4}
                 maxLength={5000}
@@ -143,7 +146,7 @@ function SubjectEditor({
             {t(mutation.isPending ? 'cab.saving' : remove ? 'admin.delete' : 'cab.save')}
           </Button>
         </div>
-      </form>
+      </Form>
     </AdminDialog>
   );
 }
@@ -181,7 +184,7 @@ export function AdminSubjects() {
       </div>
       <p className="text-sm text-muted-foreground">{t('admin.subjectProtection')}</p>
       {query.isPending ? (
-        <LoadingState />
+        <LoadingState variant="table" />
       ) : query.isError ? (
         <ErrorState retry={() => void query.refetch()} />
       ) : (
@@ -205,7 +208,11 @@ export function AdminSubjects() {
 
                     return (
                       <tr key={subject.id}>
-                        <td className="font-semibold break-words">{subject.name}</td>
+                        <td className="font-semibold break-words">
+                          <span>{subject.name}</span>
+                          <br />
+                          <EntityId value={subject.id} />
+                        </td>
                         <td className="max-w-xs break-words whitespace-pre-wrap">
                           {subject.description || '—'}
                         </td>

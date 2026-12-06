@@ -1,3 +1,4 @@
+import { Form } from '@/components/ui/form';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -111,7 +112,7 @@ export default function HomePage() {
             <LearningIllustration />
           </div>
         </div>
-        <form
+        <Form
           onSubmit={find}
           aria-label={t('landing.search.label')}
           className="relative mt-6 grid gap-3 rounded-xl border border-border/60 bg-popover p-4 text-foreground shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,.65fr)_auto]"
@@ -160,7 +161,7 @@ export default function HomePage() {
             <Search aria-hidden />
             {t('landing.search.submit')}
           </Button>
-        </form>
+        </Form>
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           {tutors.data && (
             <span className="inline-flex items-center gap-2">

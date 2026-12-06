@@ -1,3 +1,5 @@
+import { EntityId } from '@/components/entity-id';
+import { Form } from '@/components/ui/form';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +82,7 @@ function UserEditor({ user, onClose }: { user: AdminUser; onClose: () => void })
       pending={mutation.isPending}
       onClose={onClose}
     >
-      <form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
+      <Form onSubmit={save} className="space-y-4" aria-busy={mutation.isPending}>
         {confirm ? (
           <div className="space-y-3">
             <p className="font-semibold break-words">
@@ -159,7 +161,7 @@ function UserEditor({ user, onClose }: { user: AdminUser; onClose: () => void })
             {t(mutation.isPending ? 'cab.saving' : confirm ? 'cab.confirm' : 'cab.save')}
           </Button>
         </div>
-      </form>
+      </Form>
     </AdminDialog>
   );
 }
@@ -230,7 +232,7 @@ export function AdminUsers() {
         </div>
       </div>
       {query.isPending ? (
-        <LoadingState />
+        <LoadingState variant="table" />
       ) : query.isError ? (
         <ErrorState retry={() => void query.refetch()} />
       ) : (
@@ -255,6 +257,7 @@ export function AdminUsers() {
                     <tr key={user.id}>
                       <td>
                         <p className="font-semibold break-words">{displayName(user)}</p>
+                        <EntityId value={user.id} />
                         <p className="break-all text-sm text-muted-foreground">{user.email}</p>
                       </td>
                       <td>{t(roleLabels[user.role])}</td>

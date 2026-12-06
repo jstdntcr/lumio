@@ -330,6 +330,7 @@ export class LessonRoomClient {
       'webrtc:signal': signal,
       'webrtc:media-state': media,
       'chat:message': message,
+      'chat:updated': message,
       'chat:read': read,
       'chat:deleted': deleted,
       'lesson:access-revoked': revoked,

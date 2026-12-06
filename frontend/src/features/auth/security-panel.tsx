@@ -1,3 +1,4 @@
+import { Form } from '@/components/ui/form';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -53,7 +54,7 @@ export function SecurityPanel() {
           <h2 className="section-title">{t('auth.security')}</h2>
           <p>{t('auth.mfaMandatory')}</p>
           <p className="text-sm text-muted-foreground">{t('auth.regenerateHint')}</p>
-          <form onSubmit={submit} className="space-y-4">
+          <Form onSubmit={submit} className="space-y-4">
             <label className="field">
               <span className="label">{t('auth.authenticatorCode')}</span>
               <Input
@@ -75,7 +76,7 @@ export function SecurityPanel() {
             <Button variant="secondary" type="submit" disabled={pending}>
               {t(pending ? 'auth.checking' : 'auth.regenerateCodes')}
             </Button>
-          </form>
+          </Form>
         </>
       )}
     </Card>

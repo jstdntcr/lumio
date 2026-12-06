@@ -11,7 +11,7 @@ export function Checkbox({
       <input
         type="checkbox"
         className={cn(
-          'peer size-5 cursor-pointer appearance-none rounded-[.4rem] border border-border bg-background transition-colors checked:border-primary checked:bg-primary hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed',
+          'peer size-5 cursor-pointer appearance-none rounded-[.4rem] border border-control bg-background transition-colors checked:border-primary checked:bg-primary hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed',
           className
         )}
         {...props}

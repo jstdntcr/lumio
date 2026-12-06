@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { resources } from '@/api/resources';
 import { PageHeader, LoadingState, ErrorState } from '@/components/states';
-import { Avatar } from '@/components/ui/avatar';
+import { AvatarEditor } from '@/features/cabinet/avatar-editor';
 import { Card } from '@/components/ui/card';
 import { PreferenceControls } from '@/components/preferences';
 import { useSession } from '@/features/auth/store';
@@ -26,7 +26,7 @@ export default function ProfilePage() {
     <>
       <PageHeader title={t('Профиль')} description={t('Данные вашего аккаунта.')} />
       <Card className="space-y-4">
-        <Avatar name={user.name || user.email} url={user.avatarUrl} />
+        <AvatarEditor />
         <dl className="flex flex-wrap gap-x-12 gap-y-4">
           <div>
             <dt className="text-sm text-muted-foreground">Email</dt>
@@ -49,7 +49,7 @@ export default function ProfilePage() {
         <PreferenceControls />
       </Card>
       {query.isPending || (user.role === 'tutor' && subjects.isPending) ? (
-        <LoadingState />
+        <LoadingState variant="form" />
       ) : query.isError ? (
         <ErrorState retry={() => void query.refetch()} />
       ) : subjects.isError ? (

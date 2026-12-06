@@ -9,9 +9,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:brightness-105',
-        secondary: 'border bg-transparent hover:bg-muted',
+        secondary: 'border border-control bg-transparent hover:bg-muted',
         ghost: 'hover:bg-muted',
-        destructive: 'bg-destructive text-white hover:brightness-95',
+        destructive: 'bg-destructive text-destructive-foreground hover:brightness-95',
       },
       size: { default: '', sm: 'px-4 text-sm', icon: 'size-11 p-0' },
     },

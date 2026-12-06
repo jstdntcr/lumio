@@ -1,3 +1,4 @@
+import { Form } from '@/components/ui/form';
 import { useTranslation } from 'react-i18next';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -56,7 +57,7 @@ export default function LoginPage() {
   return (
     <div className="page grid items-start gap-7 md:grid-cols-2">
       <section className="hidden space-y-7 rounded-xl bg-secondary p-10 text-secondary-foreground md:block">
-        <h1 className="text-4xl leading-tight">{t('Всё для занятий — рядом')}</h1>
+        <h2 className="text-4xl leading-tight">{t('Всё для занятий — рядом')}</h2>
         <ul className="space-y-5">
           {[
             [CalendarDays, t('Расписание без переписок')],
@@ -85,7 +86,7 @@ export default function LoginPage() {
               title={t('С возвращением')}
               description={t('Войдите, чтобы открыть занятия и материалы.')}
             />
-            <form onSubmit={submit} className="space-y-5" aria-busy={pending}>
+            <Form onSubmit={submit} className="space-y-5" aria-busy={pending}>
               <div className="field">
                 <label className="label" htmlFor="email">
                   Email
@@ -124,7 +125,7 @@ export default function LoginPage() {
               <Button type="submit" className="w-full" disabled={pending}>
                 {pending ? t('Входим…') : t('Войти')}
               </Button>
-            </form>
+            </Form>
             <GoogleButton destination={destination} disabled={pending} />
             <Link to="/register" state={{ from: destination }} className="landing-text-link">
               {t('auth.createAccount')}
@@ -160,6 +161,15 @@ export default function LoginPage() {
             >
               {t('На главную')}
             </Link>
+            <p className="text-sm text-muted-foreground">
+              <Link className="underline underline-offset-4" to="/help">
+                {t('help.title')}
+              </Link>{' '}
+              ·{' '}
+              <Link className="underline underline-offset-4" to="/privacy">
+                {t('help.privacy')}
+              </Link>
+            </p>
           </>
         )}
       </Card>

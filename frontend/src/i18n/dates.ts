@@ -18,12 +18,19 @@ const weekdays = ['нядзеля', 'панядзелак', 'аўторак', '�
 /** Keep browser-local dates/times, including when Chromium lacks Belarusian ICU data. */
 export function formatDate(
   value: Date | string,
-  kind: 'date' | 'datetime',
+  kind: 'date' | 'datetime' | 'time',
   locale: Locale = (i18n.resolvedLanguage as Locale) || 'ru'
 ) {
   const date = value instanceof Date ? value : new Date(value);
 
   if (Number.isNaN(date.getTime())) throw new RangeError('Invalid time value');
+
+  if (kind === 'time')
+    return new Intl.DateTimeFormat(locale === 'be' ? 'ru-RU' : intlLocales[locale], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(date);
 
   if (locale === 'be') {
     const day = `${date.getDate()} ${months[date.getMonth()]}`;
