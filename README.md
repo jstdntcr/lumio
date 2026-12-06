@@ -1470,7 +1470,7 @@ Web Audio смешивает локальный микрофон и поступ
 
 - `LessonRecording` в MongoDB хранит состояние, список фрагментов, расшифровку,
   ссылки саммари на сегменты и доступные оценки стоимости провайдеров.
-  Состояния: recording → queued → processing → ready/empty/failed;
+  Состояния: recording → queued → processing → ready/empty/failed/needs_review;
   interrupted используется при потере вкладки. Частичный результат имеет
   `incomplete=true`, а не выдаётся за полную запись звонка.
 - Аудио находится в `UPLOAD_DIR/.recordings`, недоступно как статическая папка.
@@ -1636,3 +1636,11 @@ backend и frontend. Миграция `20261206000013-profile-onboarding` рас
 Регрессии: `backend/tests/qaRegression.test.js`, `backend/tests/lessonAI.test.js`,
 дополнения в `frontend/e2e/cabinet.spec.ts` и `frontend/e2e/lesson.spec.ts`.
 Интеграционные тесты запускайте только на отдельных тестовых PostgreSQL/MongoDB.
+
+## Форматирование исходников
+
+В корне проекта находятся настройки Prettier и команды `npm run format` /
+`npm run format:check`. Перед первым запуском установите инструменты командой
+`npm ci` из корня. Зависимости backend и frontend по-прежнему устанавливаются
+в соответствующих каталогах. Форматирование пропускает сборки, загрузки,
+тестовые артефакты, lock-файлы, документацию и сторонние лицензии.

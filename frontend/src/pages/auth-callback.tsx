@@ -6,7 +6,49 @@ import { authError } from '@/features/auth/messages';
 import { Card } from '@/components/ui/card';
 import { LoadingState, PageHeader } from '@/components/states';
 import { Button } from '@/components/ui/button';
-export default function AuthCallback(){const {t}=useTranslation(),navigate=useNavigate();const [error,setError]=useState<unknown>(null);
- useEffect(()=>{let active=true;void completeGoogle().then(result=>{if(active)navigate('/login',{replace:true,state:{from:result.returnTo||'/dashboard'}});}).catch(error=>{if(active)setError(error);});return()=>{active=false;};},[navigate]);
- return <div className="page max-w-2xl"><Card className="space-y-6"><PageHeader title={t('auth.googleCompleting')}/>{error===null?<LoadingState/>:<><p role="alert" className="text-destructive">{authError(error,'google')}</p><Button asChild><Link to="/login">{t('auth.backToLogin')}</Link></Button></>}</Card></div>;
+
+export default function AuthCallback() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    void completeGoogle()
+      .then((result) => {
+        if (active)
+          navigate('/login', {
+            replace: true,
+            state: { from: result.returnTo || '/dashboard' },
+          });
+      })
+      .catch((error) => {
+        if (active) setError(error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  return (
+    <div className="page max-w-2xl">
+      <Card className="space-y-6">
+        <PageHeader title={t('auth.googleCompleting')} />
+        {error === null ? (
+          <LoadingState />
+        ) : (
+          <>
+            <p role="alert" className="text-destructive">
+              {authError(error, 'google')}
+            </p>
+            <Button asChild>
+              <Link to="/login">{t('auth.backToLogin')}</Link>
+            </Button>
+          </>
+        )}
+      </Card>
+    </div>
+  );
 }

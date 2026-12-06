@@ -17,11 +17,14 @@ async function stop(code = 0) {
     stopRecordings?.();
     await require('./services/groqTransport').close();
     if (realtime) await realtime.close();
-    else if (server) await new Promise(resolve => server.close(resolve));
+    else if (server) await new Promise((resolve) => server.close(resolve));
     await Promise.all([mongo.close(), db.sequelize.close()]);
     process.exitCode = code;
-  } catch { process.exitCode = 1; }
-  finally { clearTimeout(timeout); }
+  } catch {
+    process.exitCode = 1;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 async function start() {
   try {
@@ -36,17 +39,25 @@ async function start() {
     if (stopping) return;
     server = createServer(app);
     realtime = require('./realtime').attach(server);
-    server.listen(process.env.PORT || 5000, () => console.log('Lumio server started; PostgreSQL, MongoDB and Socket.IO connected'));
-    server.on('error', error => {
-      const port=process.env.PORT || 5000;
-      if(error.code === 'EADDRINUSE')console.error(`Port ${port} is already in use. Stop the other backend instance or choose a different PORT.`);
-      else if(error.code === 'EACCES')console.error(`Permission denied when binding HTTP port ${port}.`);
+    server.listen(process.env.PORT || 5000, () =>
+      console.log('Lumio server started; PostgreSQL, MongoDB and Socket.IO connected')
+    );
+    server.on('error', (error) => {
+      const port = process.env.PORT || 5000;
+      if (error.code === 'EADDRINUSE')
+        console.error(
+          `Port ${port} is already in use. Stop the other backend instance or choose a different PORT.`
+        );
+      else if (error.code === 'EACCES')
+        console.error(`Permission denied when binding HTTP port ${port}.`);
       else console.error('HTTP server failed');
       void stop(1);
     });
   } catch (e) {
     // Connection errors can contain credentials; do not print raw driver errors.
-    console.error('Startup failed: check auth settings, database URLs, migrations and database availability');
+    console.error(
+      'Startup failed: check auth settings, database URLs, migrations and database availability'
+    );
     await stop(1);
   }
 }

@@ -6,9 +6,7 @@ module.exports = {
     dialect: 'postgres',
     seederStorage: 'sequelize',
     dialectOptions: {
-      ssl: process.env.DB_SSL === 'true'
-        ? { require: true, rejectUnauthorized: true }
-        : false,
+      ssl: process.env.DB_SSL === 'true' ? { require: true, rejectUnauthorized: true } : false,
     },
     define: { timestamps: true },
     logging: false,
@@ -23,7 +21,9 @@ module.exports = {
     use_env_variable: 'DATABASE_URL',
     dialect: 'postgres',
     seederStorage: 'sequelize',
-    dialectOptions: { ssl: process.env.DB_SSL === 'true' ? { require: true, rejectUnauthorized: true } : false },
+    dialectOptions: {
+      ssl: process.env.DB_SSL === 'true' ? { require: true, rejectUnauthorized: true } : false,
+    },
     logging: false,
   },
 };

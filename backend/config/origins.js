@@ -1,5 +1,7 @@
 'use strict';
+
 const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+
 function allowedOrigins() {
   const configured = new URL(process.env.CLIENT_URL || 'http://localhost:5173');
   const origins = new Set([configured.origin]);
@@ -10,9 +12,12 @@ function allowedOrigins() {
       origins.add(`${configured.protocol}//${host}${configured.port ? `:${configured.port}` : ''}`);
     }
   }
+
   return origins;
 }
+
 function isAllowedOrigin(origin) {
   return typeof origin === 'string' && allowedOrigins().has(origin);
 }
+
 module.exports = { allowedOrigins, isAllowedOrigin };

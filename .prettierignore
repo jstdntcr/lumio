@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.cache/
+test-results/
+playwright-report/
+blob-report/
+**/uploads/
+**/tests/fixtures/
+**/public/licenses/
+**/package-lock.json
+*.md
+*.svg
+.env*
