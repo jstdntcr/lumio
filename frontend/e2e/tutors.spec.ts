@@ -394,7 +394,9 @@ test('guest booking returns through login and student submits once with local ti
 
   await expect(dialog.getByRole('heading', { name: 'Заявка на занятие' })).toBeVisible();
   await chooseOption(dialog.getByLabel('Предмет занятия'), '2');
-  await dialog.getByLabel('Желаемые дата и время').fill('2099-12-01T12:30');
+  const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await dialog.getByLabel('Дата занятия', { exact: true }).fill(day);
+  await dialog.getByLabel('Время начала', { exact: true }).fill('12:30');
   await dialog.getByLabel('Ваша цель или вопрос преподавателю').fill('Разобрать задачи');
   await page.screenshot({ path: test.info().outputPath('booking-dialog.png') });
   await dialog.getByRole('button', { name: 'Отправить заявку' }).click({ clickCount: 2 });
@@ -407,7 +409,7 @@ test('guest booking returns through login and student submits once with local ti
     studentId: 7,
     subjectId: 2,
     message: 'Разобрать задачи',
-    requestedAt: new Date('2099-12-01T12:30').toISOString(),
+    requestedAt: new Date(day + 'T12:30').toISOString(),
   });
   data.releaseBooking();
   await expect(dialog.getByRole('heading', { name: 'Заявка отправлена' })).toBeVisible();
@@ -424,7 +426,9 @@ test('failed booking keeps draft and can be retried', async ({ page }) => {
 
   const dialog = page.getByRole('dialog');
 
-  await dialog.getByLabel('Желаемые дата и время').fill('2099-12-01T12:30');
+  const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await dialog.getByLabel('Дата занятия', { exact: true }).fill(day);
+  await dialog.getByLabel('Время начала', { exact: true }).fill('12:30');
   await dialog.getByLabel('Ваша цель или вопрос преподавателю').fill('Подготовка к экзамену');
   await dialog.getByRole('button', { name: 'Отправить заявку' }).click();
   await expect(dialog.getByRole('alert')).toBeVisible();

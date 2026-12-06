@@ -24,7 +24,7 @@ function fixture(role: 'student' | 'tutor' | 'parent', empty = false) {
     name: user.name,
     bio: 'Практика',
     city: 'Минск',
-    phone: '123',
+    phone: '+375291234567',
     hourlyRate: 40,
     experienceYears: 5,
     rating: 4.7,
@@ -525,7 +525,8 @@ test('tutor retries accepting into a group, creates a group and confirms lesson 
   ).toEqual({ status: 'accepted', lessonId: 101 });
   await page.getByRole('button', { name: 'Создать занятие', exact: true }).click();
   await dialog.getByLabel('Тема занятия', { exact: true }).fill('Новая группа');
-  await dialog.getByLabel('Желаемые дата и время', { exact: true }).fill('2026-11-27T15:00');
+  await dialog.getByLabel('Дата занятия', { exact: true }).fill('2026-11-27');
+  await dialog.getByLabel('Время начала', { exact: true }).fill('15:00');
   await dialog.getByLabel('Анна', { exact: true }).check();
   await dialog.getByLabel('Борис', { exact: true }).check();
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
@@ -583,7 +584,10 @@ test('profile keeps edits after an error, saves the role fields and supports Bel
   );
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Расклад на тыдзень' })).toBeVisible();
-  await expect(page.locator('time').first()).toContainText('лістапада');
+  await expect(
+    page.getByRole('heading', { level: 3 }).filter({ hasText: 'лістапада' }).first()
+  ).toBeVisible();
+  await expect(page.locator('time').first()).toContainText('15:00');
   await chooseOption(
     page.getByRole('banner').getByRole('combobox', { name: 'Мова', exact: true }),
     'en'

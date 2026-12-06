@@ -1,6 +1,34 @@
 import { chooseOption } from './controls';
 import { test, expect, type Page } from '@playwright/test';
 
+test('LAN HTTP compatibility keeps sign-in and tab identity when secure-context APIs are unavailable', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+  });
+  await fixture().install(page);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/lessons');
+  await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible();
+  const id = await page.evaluate(() => sessionStorage.getItem('lumio_tab_id'));
+  expect(id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  await page.getByLabel('Email', { exact: true }).fill('student@example.com');
+  await page.getByLabel('Пароль', { exact: true }).fill('password123');
+  const login = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/api/auth/login'
+  );
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  expect((await login).headers()['x-lumio-tab']).toBe(id);
+  await expect(page.getByRole('heading', { name: 'Групповая математика' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Групповая математика' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('lumio_tab_id'))).toBe(id);
+  expect(errors).toEqual([]);
+});
+
 function fixture(
   userRole = 'student',
   authenticated = false,
