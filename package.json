@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "dev:https:setup": "node scripts/setup-https.mjs",
+    "dev:https": "node scripts/dev-https.mjs",
+    "test:https": "node --test scripts/local-https.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -6,6 +6,7 @@ coverage/
 .cache/
 .vite/
 *.tsbuildinfo
+.certs/
 
 # Local configuration and secrets; keep sanitized setup templates
 .env
