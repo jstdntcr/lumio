@@ -1,6 +1,6 @@
 'use strict';
 const { fail } = require('../services/auth');
-const integer = value => ['number','string'].includes(typeof value) && /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+const integer = value => require('../services/input').integer(value) && Number(value) > 0;
 exports.sqlId = value => { if (!integer(value)) throw fail('Invalid identifier', 400); return Number(value); };
 exports.mongoId = value => { if (typeof value !== 'string' || !/^[a-f\d]{24}$/i.test(value)) throw fail('Invalid document identifier', 400); return value; };
 exports.page = query => {

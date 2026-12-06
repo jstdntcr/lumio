@@ -81,9 +81,17 @@ exports.update = async (req, res, next) => {
     const allowed = ['name','bio','hourlyRate','city','experienceYears','photoUrl','phone','isActive'];
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
     await sequelize.transaction(async transaction => {
+      const user = await User.findByPk(tutor.userId, { transaction, lock: transaction.LOCK.UPDATE });
+      await require('../services/profileIdentity').synchronize(user, { name: updates.name, avatarUrl: updates.photoUrl }, transaction);
       await tutor.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      if (updates.name !== undefined) updates.name = user.name;
+      if (updates.photoUrl !== undefined) updates.photoUrl = user.avatarUrl;
       await tutor.update(updates, { transaction });
       if (relationIds !== undefined) await tutor.setSubjects(relationIds, { transaction });
+      if (tutor.onboardingRequired) {
+        if (tutor.city?.trim() && await tutor.countSubjects({ transaction })) await tutor.update({ onboardingRequired: false, isActive: true }, { transaction });
+        else if (tutor.isActive) throw Object.assign(new Error('Choose subjects and enter your city'), { status: 400 });
+      }
     });
 
     const result = await Tutor.findByPk(tutor.id, { include: TUTOR_INCLUDE });

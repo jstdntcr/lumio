@@ -25,8 +25,9 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
     },
     goal: {
-      type: DataTypes.STRING,
+      type: DataTypes.TEXT,
       allowNull: true,
+      validate: { len: [0, 2000] },
     },
   }, {
     sequelize,

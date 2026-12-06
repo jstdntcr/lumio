@@ -5,6 +5,7 @@ module.exports = (sequelize, DataTypes) => {
   class Tutor extends Model {}
 
   Tutor.init({
+    onboardingRequired: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     userId: {
       type: DataTypes.INTEGER,
       allowNull: false,

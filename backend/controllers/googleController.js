@@ -36,8 +36,10 @@ exports.callback=async(req,res,next)=>{
   await auth.revoke(cookies.get(req,'lumio_refresh'));
   const result=await mfa.login(user.id);
   if(!state.browser)return cookies.login(res,result);
-  if(result.mfaRequired){cookies.clear(res,'lumio_refresh');return browserResult(res,{challenge:result,returnTo:state.returnTo});}
-  cookies.setSession(res,result);return browserResult(res,{userId:user.id,returnTo:state.returnTo});
+  const tutorProfile=user.role==='tutor'?await user.getTutorProfile():null;
+  const returnTo=tutorProfile?.onboardingRequired?'/profile':state.returnTo;
+  if(result.mfaRequired){cookies.clear(res,'lumio_refresh');return browserResult(res,{challenge:result,returnTo});}
+  cookies.setSession(res,result);return browserResult(res,{userId:user.id,returnTo});
  }catch(error){
   if(error.name==='SequelizeUniqueConstraintError')error=auth.fail('Account already exists; retry sign in',409);
   // Browser callbacks never expose provider codes, access tokens or raw errors in a URL.

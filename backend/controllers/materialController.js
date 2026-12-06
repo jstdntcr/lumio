@@ -17,6 +17,9 @@ const MATERIAL_INCLUDE = [
   { model: Subject, as: 'subject', attributes: ['id', 'name'] },
   { model: Lesson,  as: 'lessons', through: { attributes: [] },  attributes: ['id', 'topic'] },
 ];
+const visibleIncludes = req => MATERIAL_INCLUDE.map(include => include.as === 'lessons' && req.user.role !== 'admin'
+  ? { ...include, required: false, where: { id: req.accessibleLessonIds || [] } }
+  : include);
 
 exports.getAll = async (req, res, next) => {
   try {
@@ -26,14 +29,14 @@ exports.getAll = async (req, res, next) => {
     if (subjectId) where.subjectId = parseInt(subjectId);
     if (lessonId)  where.id = { [require('sequelize').Op.in]: (await sequelize.models.LessonMaterials.findAll({ where: { lessonId: Number(lessonId) }, attributes: ['materialId'] })).map(row => row.materialId) };
 
-    const materials = await Material.findAll({ where: scope(req, where), include: MATERIAL_INCLUDE, order: [['createdAt', 'DESC']] });
+    const materials = await Material.findAll({ where: scope(req, where), include: visibleIncludes(req), order: [['createdAt', 'DESC']] });
     res.json(materials);
   } catch (err) { next(err); }
 };
 
 exports.getOne = async (req, res, next) => {
   try {
-    const material = await Material.findByPk(req.params.id, { include: MATERIAL_INCLUDE });
+    const material = await Material.findByPk(req.params.id, { include: visibleIncludes(req) });
     if (!material) return res.status(404).json({ error: 'Material not found' });
     res.json(material);
   } catch (err) { next(err); }
@@ -55,7 +58,7 @@ exports.create = async (req, res, next) => {
       if (relationIds !== undefined) await record.setLessons(relationIds, { transaction });
       return record;
     });
-    const result = await Material.findByPk(material.id, { include: MATERIAL_INCLUDE });
+    const result = await Material.findByPk(material.id, { include: visibleIncludes(req) });
     await Promise.all(result.lessons.map(lesson=>require('../realtime/events').publish('lesson:materials-updated',{lessonId:lesson.id})));
     res.status(201).json(result);
   } catch (err) { next(err); }
@@ -80,7 +83,7 @@ exports.update = async (req, res, next) => {
       if (relationIds !== undefined) await material.setLessons(relationIds, { transaction });
     });
 
-    const result = await Material.findByPk(material.id, { include: MATERIAL_INCLUDE });
+    const result = await Material.findByPk(material.id, { include: visibleIncludes(req) });
     await Promise.all([...new Set([...previousLessons.map(lesson=>lesson.id),...result.lessons.map(lesson=>lesson.id)])].map(lessonId=>require('../realtime/events').publish('lesson:materials-updated',{lessonId})));
     res.json(result);
   } catch (err) { next(err); }

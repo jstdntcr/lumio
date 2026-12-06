@@ -62,7 +62,20 @@ function createClient({fetchImpl = require('./groqTransport').fetch} = {}) {
         segments.push({start:offset+segment.start,end:offset+Math.min(segment.end,duration),text:segment.text.trim(),speaker:null,uncertain:segment.avg_logprob===undefined||segment.avg_logprob < -1});
       }
       if(JSON.stringify(segments).length>40000)throw error('AI_INVALID_RESPONSE');
-      return {segments,cost:cost(result)};
+      const languages={russian:'ru',english:'en',belarusian:'be',belorussian:'be'};
+      const rawLanguage=typeof result.language==='string'?result.language.toLowerCase().trim():null;
+      const detectedLanguage=languages[rawLanguage]||rawLanguage;
+      const qualityWarnings=[];
+      if(segments.length){
+        if(detectedLanguage&&!['ru','en','be'].includes(detectedLanguage))qualityWarnings.push('unsupported_language');
+        if(language&&detectedLanguage&&language!==detectedLanguage)qualityWarnings.push('language_mismatch');
+        // Belarusian STT has failed the recorded quality fixture, even with a
+        // forced language. Until validated on a speech corpus it requires review.
+        if(language==='be'||detectedLanguage==='be')qualityWarnings.push('belarusian_review');
+        if(segments.filter(segment=>segment.uncertain).length>=segments.length/2)qualityWarnings.push('low_confidence');
+      }
+      if(qualityWarnings.some(warning=>['unsupported_language','language_mismatch'].includes(warning)))for(const segment of segments)segment.uncertain=true;
+      return {segments,cost:cost(result),detectedLanguage,qualityWarnings};
     },
     async summarize(segments, locale='ru') {
       if(!['ru','en','be'].includes(locale))throw error('AI_INVALID_LANGUAGE');

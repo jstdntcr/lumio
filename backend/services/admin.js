@@ -6,7 +6,7 @@ const roles=['admin','tutor','student','parent'];
 const userFields=['id','name','email','role','isActive','mfaEnabled','createdAt','updatedAt'];
 function problem(code,status=400){return Object.assign(fail(code,status),{code});}
 function object(body,keys){if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>!keys.includes(key)))throw problem('ADMIN_INVALID_INPUT');}
-function id(value){if(!/^[1-9]\d*$/.test(String(value))||!Number.isSafeInteger(Number(value)))throw problem('ADMIN_INVALID_INPUT');return Number(value);}
+function id(value){if(!/^[1-9]\d*$/.test(String(value))||!require('./input').integer(value))throw problem('ADMIN_INVALID_INPUT');return Number(value);}
 function pattern(value){return `%${value.replace(/[\\%_]/g,'\\$&')}%`;}
 function query(raw,allowed=[]){
  if(Object.keys(raw).some(key=>!['search','limit','offset',...allowed].includes(key))||Object.values(raw).some(value=>typeof value!=='string'))throw problem('ADMIN_INVALID_INPUT');

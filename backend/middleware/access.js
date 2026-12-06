@@ -22,6 +22,7 @@ exports.authorize = (req, res, next) => {
       if (user.role === 'parent') studentIds = (await user.getChildren({ attributes: ['id'] })).map(s => s.id);
       const lessons = tutor ? await db.Lesson.findAll({ where: { tutorId: tutor.id }, attributes: ['id'] }) : await db.sequelize.models.LessonStudents.findAll({ where: { studentId: studentIds }, attributes: ['lessonId'] });
       const lessonIds = lessons.map(l => tutor ? l.id : l.lessonId);
+      req.accessibleLessonIds = lessonIds;
       if (resource === 'subjects') return forbidden(res);
       if (resource === 'tutors') {
         if (!tutor || req.method !== 'PUT' || Number(id) !== tutor.id) return forbidden(res);
@@ -44,6 +45,7 @@ exports.authorize = (req, res, next) => {
           } else if (!tutor || req.method !== 'PATCH') return forbidden(res);
         }
       } else if (resource === 'materials') {
+        if (req.query.lessonId && !lessonIds.includes(Number(req.query.lessonId))) return forbidden(res);
         const links = await db.sequelize.models.LessonMaterials.findAll({ where: { lessonId: lessonIds }, attributes: ['materialId'] });
         req.dataScope = tutor ? { tutorId: tutor.id } : { id: links.map(l => l.materialId) };
         if (!read) {

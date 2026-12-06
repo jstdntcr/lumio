@@ -52,7 +52,10 @@ exports.update = async (req, res, next) => {
     const allowed = ['name', 'grade', 'phone', 'goal'];
     const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
     await sequelize.transaction(async transaction => {
+      const user = await User.findByPk(student.userId, { transaction, lock: transaction.LOCK.UPDATE });
+      await require('../services/profileIdentity').synchronize(user, { name: updates.name }, transaction);
       await student.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      if (updates.name !== undefined) updates.name = user.name;
       await student.update(updates, { transaction });
       if (relationIds !== undefined) {
         if (await User.count({ where: { id: relationIds, role: 'parent' }, transaction }) !== relationIds.length) throw Object.assign(new Error('All parentIds must reference parents'), { status: 400 });
@@ -69,7 +72,11 @@ exports.remove = async (req, res, next) => {
   try {
     const student = await Student.findByPk(req.params.id);
     if (!student) return res.status(404).json({ error: 'Student not found' });
-    await student.destroy();
+    await sequelize.transaction(async transaction => {
+      await student.reload({ transaction, lock: transaction.LOCK.UPDATE });
+      if (await student.countLessons({ transaction })) throw Object.assign(new Error('Student has lessons; remove lesson associations before deleting the profile'), { status: 409 });
+      await student.destroy({ transaction });
+    });
     res.status(204).end();
   } catch (err) { next(err); }
 };

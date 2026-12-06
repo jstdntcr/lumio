@@ -5,6 +5,7 @@ import { resources,recordingAudio } from '@/api/resources';
 import type { Lesson,Locale,User } from '@/api/types';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { LessonRecorder } from './recorder';
 import type { LessonRoomClient,RoomState } from './client';
 const categories=['topics','explanations','tasks','questions','agreements','homework'] as const;
@@ -19,6 +20,8 @@ export function AssistantPanel({lesson,user,client,state}:{lesson:Lesson;user:Us
  const {t,i18n}=useTranslation(),recorder=useRef<LessonRecorder|null>(null),alive=useRef(true),[busy,setBusy]=useState(false),[error,setError]=useState(false),[local,setLocal]=useState(false);
  const query=useQuery({queryKey:['private','recording',lesson.id],queryFn:({signal})=>resources.recording(lesson.id,signal),refetchInterval:5000});
  const record=query.data?.recording,tutor=user.role==='tutor';
+ const [speechLanguage,setSpeechLanguage]=useState<Locale|'auto'>('auto');
+ useEffect(()=>{setSpeechLanguage(record?.speechLanguage||'auto');},[record?.sessionId,record?.speechLanguage]);
  useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;recorder.current?.dispose();recorder.current=null;};},[lesson.id]);
  useEffect(()=>{if(local&&(!state.active||state.connection==='forbidden'||lesson.status!=='planned')){void recorder.current?.stop(true);}},[local,state.active,state.connection,lesson.status]);
  useEffect(()=>{if(local&&state.connection!=='connected')recorder.current?.markIncomplete();},[local,state.connection]);
@@ -29,7 +32,7 @@ export function AssistantPanel({lesson,user,client,state}:{lesson:Lesson;user:Us
   try{
    capture=new LessonRecorder(lesson.id,()=>{const snapshot=client?.getSnapshot();return snapshot?[...(snapshot.local?[snapshot.local]:[]),...snapshot.peers.map(peer=>peer.stream)]:[];},()=>{if(alive.current)setError(true);},()=>{if(alive.current){setLocal(false);setBusy(false);void query.refetch();}});
    recorder.current=capture;await capture.prepare();
-   const recording=await resources.startRecording(lesson.id,(i18n.resolvedLanguage||'ru') as Locale);
+   const recording=await resources.startRecording(lesson.id,(i18n.resolvedLanguage||'ru') as Locale,speechLanguage);
    if(!alive.current){capture.dispose();return;}capture.start(recording.sessionId);setLocal(true);await query.refetch();
   }catch{capture?.dispose();recorder.current=null;if(alive.current)setError(true);}
   finally{if(alive.current)setBusy(false);}
@@ -43,14 +46,17 @@ export function AssistantPanel({lesson,user,client,state}:{lesson:Lesson;user:Us
   {record?.status==='recording'&&<p>{t(local?'ai.keepOpen':'ai.recordingNotice')}</p>}
   {error&&<p role="alert">{t('ai.actionFailed')}</p>}
   {record?.status==='failed'&&<p role="alert">{t(errorLabels[record.error||'']||'ai.providerFailed')}</p>}
-  {record?.progress&&['processing','failed','ready','empty'].includes(record.status)&&<p role="status" className="text-sm text-muted-foreground">{t('ai.progress',{done:record.progress.transcribed,total:record.progress.total})}{record.status==='processing'&&record.stage==='summary'&&` · ${t('ai.summarizing')}`}</p>}
+  {record?.status==='needs_review'&&<p role="alert" className="font-semibold">{t(record.error==='AI_SUMMARY_EMPTY'?'ai.emptySummary':'ai.transcriptReview')}</p>}
+  {record?.qualityWarnings?.includes('belarusian_review')&&<p>{t('ai.belarusianReview')}</p>}
+  {record?.progress&&['processing','failed','ready','empty','needs_review'].includes(record.status)&&<p role="status" className="text-sm text-muted-foreground">{t('ai.progress',{done:record.progress.transcribed,total:record.progress.total})}{record.status==='processing'&&record.stage==='summary'&&` · ${t('ai.summarizing')}`}</p>}
   {!!record?.segments.length&&record.progress&&record.progress.transcribed<record.progress.total&&<p>{t('ai.partialTranscript')}</p>}
   {tutor&&<div className="flex flex-wrap gap-3">
+   {(!record||['failed','needs_review'].includes(record.status))&&<Select aria-label={t('ai.speechLanguage')} value={speechLanguage} disabled={busy} onValueChange={value=>setSpeechLanguage(value as Locale|'auto')} options={[{value:'auto',label:t('ai.detectSpeech')},{value:'ru',label:'Русский'},{value:'en',label:'English'},{value:'be',label:'Беларуская'}]}/>}
    {!record&&<Button disabled={busy||!state.active||!query.data?.configured||query.isError} onClick={()=>void start()}>{t('ai.start')}</Button>}
    {!record&&!state.active&&<p className="self-center text-sm">{t('ai.joinFirst')}</p>}
    {local&&<Button disabled={busy} onClick={()=>void action(()=>recorder.current!.stop())}>{t('ai.finish')}</Button>}
    {record?.status==='interrupted'&&<Button disabled={busy} onClick={()=>void action(()=>resources.finishRecording(lesson.id,record.sessionId,record.chunks.length,true))}>{t('ai.processSaved')}</Button>}
-   {record?.status==='failed'&&<Button disabled={busy} onClick={()=>void action(()=>resources.retryRecording(lesson.id,record.sessionId))}>{t('ai.retry')}</Button>}
+   {record&&['failed','needs_review'].includes(record.status)&&<Button disabled={busy} onClick={()=>void action(()=>resources.retryRecording(lesson.id,record.sessionId,speechLanguage))}>{t('ai.retry')}</Button>}
    {record&&!local&&<Button variant="destructive" disabled={busy} onClick={()=>{if(window.confirm(t('ai.deleteConfirm')))void action(()=>resources.deleteRecording(lesson.id));}}>{t('ai.delete')}</Button>}
   </div>}
   {record?.summary&&<div className="grid gap-5 md:grid-cols-2">{categories.map(category=><div key={category}><h3 className="font-semibold">{t(`ai.${category}`)}</h3>{record.summary![category].length?<ul className="mt-2 space-y-2">{record.summary![category].map((item,index)=><li key={index} className="break-words"><span>{item.text}</span> <a onClick={()=>{const details=document.getElementById(`transcript-${item.segmentIds[0]}`)?.closest('details');if(details)details.open=true;}} className="underline text-muted-foreground" href={`#transcript-${item.segmentIds[0]}`}>{time(record.segments[item.segmentIds[0]]?.start||0)}</a></li>)}</ul>:<p className="text-sm text-muted-foreground">{t('ai.notMentioned')}</p>}</div>)}</div>}

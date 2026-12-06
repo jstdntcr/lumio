@@ -1,6 +1,5 @@
 'use strict';
-const int = v => ['string','number'].includes(typeof v) && /^\d+$/.test(String(v)) && Number.isSafeInteger(Number(v));
-const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v));
+const { integer: int, timestamp: date } = require('../services/input');
 module.exports = (req, res, next) => {
   const fail = key => res.status(400).json({ error: `Invalid ${key}` });
   const id = req.path.split('/')[2];
@@ -16,6 +15,7 @@ module.exports = (req, res, next) => {
     if (['from','to'].includes(k) && !date(v)) return fail(k);
   }
   if (req.query.subjectId && req.query.subjectIds) return fail('subjectIds');
+  if (req.query.withoutSubject !== undefined && (!req.path.startsWith('/lessons') || req.query.withoutSubject !== 'true' || req.query.subjectId)) return fail('withoutSubject');
   if (req.query.minPrice !== undefined && req.query.maxPrice !== undefined && +req.query.minPrice > +req.query.maxPrice) return fail('price range');
   if (req.query.from && req.query.to && Date.parse(req.query.from) > Date.parse(req.query.to)) return fail('date range');
   const statuses = req.path.startsWith('/lessons') ? ['planned','done','cancelled'] : req.path.startsWith('/bookings') ? ['pending','accepted','rejected'] : null;
@@ -28,6 +28,10 @@ module.exports = (req, res, next) => {
       if (['name','title','topic','fileUrl'].includes(k) && (typeof v !== 'string' || !v.trim())) return fail(k);
       if (['scheduledAt','requestedAt'].includes(k) && !date(v)) return fail(k);
       if (['durationMinutes','hourlyRate','experienceYears','fileSize','grade'].includes(k) && v !== null && (!int(v) || +v < (k === 'durationMinutes' ? 15 : k === 'grade' ? 1 : 0) || (k === 'grade' && +v > 11))) return fail(k);
+      if (k === 'durationMinutes' && (v === null || +v > 1440)) return fail(k);
+      if (k === 'experienceYears' && v !== null && +v > 80) return fail(k);
+      if (k === 'hourlyRate' && v !== null && +v > 1000000) return fail(k);
+      if (k === 'goal' && v !== null && (typeof v !== 'string' || v.length > 2000)) return fail(k);
       if (k === 'isActive' && typeof v !== 'boolean') return fail(k);
       if (['description','bio','city','phone','goal','message','notes','meetingLink','photoUrl','fileName','mimeType','iconName'].includes(k) && v !== null && typeof v !== 'string') return fail(k);
       if (k === 'type' && !['file','link','video'].includes(v)) return fail(k);

@@ -6,14 +6,14 @@ const files=require('../storage/recordings');
 const ai=require('../services/lessonAI');
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 async function access(req,write=false){
- const id=Number(req.params.lessonId);if(!Number.isSafeInteger(id)||id<1)throw fail('Invalid lesson ID');
+ const id=Number(req.params.lessonId);if(!require('../services/input').integer(req.params.lessonId)||id<1)throw fail('Invalid lesson ID');
  const lesson=await lessonAccess(req.user,id);
  if(write&&req.user.role!=='tutor')throw fail('Only the lesson tutor can manage recordings',403);
  return lesson;
 }
 function dto(record){
  if(!record)return null;
- return {sessionId:record.sessionId,status:record.status,locale:record.locale,incomplete:record.incomplete,error:record.error||null,stage:record.stage||null,providerStatus:record.providerStatus||null,progress:{transcribed:record.chunks.filter(chunk=>chunk.segments!==undefined).length,total:record.chunks.length},audioExpired:record.audioExpired||record.expiresAt<=new Date(),expiresAt:record.expiresAt,createdAt:record.createdAt,
+ return {sessionId:record.sessionId,status:record.status,locale:record.locale,speechLanguage:record.speechLanguage||'auto',qualityWarnings:record.qualityWarnings||[],incomplete:record.incomplete,error:record.error||null,stage:record.stage||null,providerStatus:record.providerStatus||null,progress:{transcribed:record.chunks.filter(chunk=>chunk.segments!==undefined).length,total:record.chunks.length},audioExpired:record.audioExpired||record.expiresAt<=new Date(),expiresAt:record.expiresAt,createdAt:record.createdAt,
  chunks:record.chunks.map(chunk=>({index:chunk.index,offset:chunk.offset,duration:chunk.duration})),segments:record.segments,summary:record.status==='ready'?record.summary:null};
 }
 exports.get=async(req,res,next)=>{try{const lesson=await access(req);let configured=true;try{ai.configuration();}catch{configured=false;}res.set('Cache-Control','no-store').json({configured,recording:dto(await Recording.findOne({lessonId:lesson.id}))});}catch(e){next(e);}};
@@ -21,8 +21,9 @@ exports.start=async(req,res,next)=>{try{
  const lesson=await access(req,true);if(lesson.status!=='planned')throw fail('Lesson is not active',409);
  try{ai.configuration();}catch{throw fail('AI providers are not configured',503);}
  if(!['ru','en','be'].includes(req.body.locale))throw fail('Invalid summary locale');
+ const speechLanguage=req.body.speechLanguage??'auto';if(!['auto','ru','en','be'].includes(speechLanguage))throw fail('Invalid speech language');
  if(await Recording.exists({lessonId:lesson.id}))throw fail('Recording already exists; delete it before starting again',409);
- const record=await Recording.create({lessonId:lesson.id,ownerId:req.user.id,sessionId:randomUUID(),locale:req.body.locale,heartbeatAt:new Date(),expiresAt:new Date(Date.now()+30*86400000),models:{transcription:ai.configuration().stt,summary:ai.configuration().summary}});
+ const record=await Recording.create({lessonId:lesson.id,ownerId:req.user.id,sessionId:randomUUID(),locale:req.body.locale,speechLanguage,heartbeatAt:new Date(),expiresAt:new Date(Date.now()+30*86400000),models:{transcription:ai.configuration().stt,summary:ai.configuration().summary}});
  res.status(201).json(dto(record));
 }catch(e){if(e.code===11000)e=fail('Recording already exists',409);next(e);}};
 async function current(req){const lesson=await access(req,true);if(typeof req.query.sessionId!=='string'||!/^[-a-f0-9]{36}$/.test(req.query.sessionId))throw fail('Invalid recording session');const record=await Recording.findOne({lessonId:lesson.id,sessionId:req.query.sessionId});if(!record)throw fail('Recording not found',404);return record;}
@@ -52,7 +53,16 @@ exports.finish=async(req,res,next)=>{try{
  const updated=await Recording.findOneAndUpdate({_id:record._id,status:record.status},{$set:{status:'queued',expectedChunks:expected,incomplete}},{returnDocument:'after'});
  if(!updated)throw fail('Recording changed',409);res.json(dto(updated));
 }catch(e){next(e);}};
-exports.retry=async(req,res,next)=>{try{const record=await current(req);if(record.status!=='failed')throw fail('Recording is not failed',409);ai.configuration();await Recording.updateOne({_id:record._id,status:'failed'},{$set:{status:'queued',error:null,summary:null}});res.status(204).end();}catch(e){next(e);}};
+exports.retry=async(req,res,next)=>{try{
+ const record=await current(req);if(!['failed','needs_review'].includes(record.status))throw fail('Recording cannot be retried',409);
+ const speechLanguage=req.body.speechLanguage??record.speechLanguage??'auto';if(!['auto','ru','en','be'].includes(speechLanguage))throw fail('Invalid speech language');
+ const changed=speechLanguage!==(record.speechLanguage||'auto');
+ if(changed&&(record.audioExpired||record.expiresAt<=new Date()))throw fail('Audio retention period ended',410);
+ ai.configuration();
+ const update={$set:{status:'queued',error:null,summary:null,qualityWarnings:[],speechLanguage}};
+ if(changed){update.$unset={'chunks.$[].segments':'','chunks.$[].detectedLanguage':''};update.$set['chunks.$[].qualityWarnings']=[];update.$set.segments=[];}
+ const result=await Recording.updateOne({_id:record._id,status:record.status},update);if(!result.matchedCount)throw fail('Recording changed',409);res.status(204).end();
+}catch(e){next(e);}};
 exports.remove=async(req,res,next)=>{try{const lesson=await access(req,true),record=await Recording.findOne({lessonId:lesson.id});if(record)await require('../services/recordingWorker').remove(record);res.status(204).end();}catch(e){next(e);}};
 exports.audio=async(req,res,next)=>{try{
  const lesson=await access(req),record=await Recording.findOne({lessonId:lesson.id}),index=Number(req.params.index);

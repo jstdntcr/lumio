@@ -32,10 +32,10 @@ export interface AuthConfig { googleAvailable:boolean; googleStartUrl:string|nul
 export interface Registration { role:Exclude<Role,'admin'>; name:string; email:string; password:string; locale:Locale; currency:Currency; city?:string; subjectIds?:number[]; grade?:number; goal?:string }
 
 export interface StudentProfile extends Person {grade:number|null;phone?:string|null;goal?:string|null;userId?:number}
-export interface OwnTutor extends Tutor {phone:string|null;userId:number}
+export interface OwnTutor extends Tutor {phone:string|null;userId:number;onboardingRequired?:boolean}
 export interface Profile {user:User;student:StudentProfile|null;tutor:OwnTutor|null}
 export interface Dashboard {tutor:OwnTutor|null;children:(StudentProfile&{completedMonth:number})[];students:StudentProfile[];tutors:(Person&{photoUrl:string|null})[];upcoming:Lesson[];week:{items:Lesson[];total:number};bookings:Booking[];bookingTotal:number;stats:{completedMonth:number;lessonsMonth:number;pendingBookings:number;students:number;rating:number|null}}
-export interface LessonFilters {status?:Lesson['status'];from?:string;to?:string;order?:'ASC'|'DESC';studentId?:number;tutorId?:number;limit?:number}
+export interface LessonFilters {status?:Lesson['status'];from?:string;to?:string;order?:'ASC'|'DESC';studentId?:number;tutorId?:number;subjectId?:number;withoutSubject?:boolean;limit?:number}
 export interface LessonDraft {tutorId:number;studentIds:number[];subjectId:number|null;topic:string;scheduledAt:string;durationMinutes:number;notes:string}
 export interface MaterialDraft {title:string;description:string;tutorId:number;subjectId:number|null;lessonIds:number[];type:'link'|'video';fileUrl:string}
 
@@ -45,4 +45,4 @@ export interface RtcConfig {iceServers:RTCIceServer[];turnConfigured:boolean;exp
 export interface MediaState {microphone:boolean;camera:boolean;sharing:boolean}
 export interface RoomPeer {peerId:string;userId:number;role:'student'|'tutor';name:string;media?:MediaState}
 export interface RecordingSegment {start:number;end:number;text:string;speaker:string|null;uncertain:boolean}
-export interface LessonRecording {sessionId:string;status:'recording'|'interrupted'|'queued'|'processing'|'failed'|'ready'|'empty';locale:Locale;incomplete:boolean;error:string|null;stage?:'transcription'|'summary'|null;providerStatus?:number|null;progress?:{transcribed:number;total:number};audioExpired:boolean;expiresAt:string;createdAt:string;chunks:{index:number;offset:number;duration:number}[];segments:RecordingSegment[];summary:Record<'topics'|'explanations'|'tasks'|'questions'|'agreements'|'homework',{text:string;segmentIds:number[]}[]>|null}
+export interface LessonRecording {sessionId:string;status:'recording'|'interrupted'|'queued'|'processing'|'failed'|'ready'|'empty'|'needs_review';locale:Locale;speechLanguage?:Locale|'auto';qualityWarnings?:string[];incomplete:boolean;error:string|null;stage?:'transcription'|'summary'|null;providerStatus?:number|null;progress?:{transcribed:number;total:number};audioExpired:boolean;expiresAt:string;createdAt:string;chunks:{index:number;offset:number;duration:number}[];segments:RecordingSegment[];summary:Record<'topics'|'explanations'|'tasks'|'questions'|'agreements'|'homework',{text:string;segmentIds:number[]}[]>|null}

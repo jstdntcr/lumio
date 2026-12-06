@@ -12,14 +12,16 @@ async function createAccount(body, googleId) {
   if ((body.locale!==undefined&&!['ru','en','be'].includes(body.locale))||(body.currency!==undefined&&!['BYN','USD','RUB','EUR'].includes(body.currency))) throw auth.fail('Invalid preferences',400);
   if (body.grade!==undefined&&body.grade!==''&&(!Number.isInteger(body.grade)||body.grade<1||body.grade>11))throw auth.fail('Invalid grade',400);
   if(body.goal!==undefined&&(typeof body.goal!=='string'||body.goal.length>2000))throw auth.fail('Invalid goal',400);
+  const subjects = body.role === 'tutor' ? require('./relations').ids(body, 'subjectIds', 'subjectId') : undefined;
+  if (body.role === 'tutor' && !googleId && (!subjects?.length || typeof body.city !== 'string' || !body.city.trim())) throw auth.fail('Choose subjects and enter your city', 400);
   const passwordHash = googleId ? null : await bcrypt.hash(body.password, 12);
   return sequelize.transaction(async transaction => {
     const user = await User.create({ email: normalized, name: body.name.trim(), passwordHash, googleId, role: body.role, locale:body.locale, currency:body.currency }, { transaction });
     if (user.role === 'student') await Student.create({ userId: user.id, name: user.name,grade:body.grade||null,goal:body.goal?.trim()||null }, { transaction });
     if (user.role === 'tutor') {
       if (body.city !== undefined && (typeof body.city !== 'string' || body.city.length > 255)) throw auth.fail('Invalid city', 400);
-      const tutor = await Tutor.create({ userId: user.id, name: user.name, city: body.city }, { transaction });
-      const subjects = require('./relations').ids(body, 'subjectIds', 'subjectId');
+      const onboardingRequired = !!googleId && (!subjects?.length || !body.city?.trim());
+      const tutor = await Tutor.create({ userId: user.id, name: user.name, city: body.city?.trim(), onboardingRequired, isActive: !onboardingRequired }, { transaction });
       if (subjects) await tutor.setSubjects(subjects, { transaction });
     }
     return user;

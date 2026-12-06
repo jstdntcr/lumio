@@ -11,7 +11,7 @@ test('Different accounts in shared browser tabs keep independent refresh, logout
  async function call(path,tab,{method='POST',body={},status=200,token,cookie}={}){
   const response=await fetch(base+'/api/auth'+path,{method,redirect:'manual',headers:{'Content-Type':'application/json',...(tab?{'X-Lumio-Tab':tab}:{}),Cookie:cookie??[...jar].map(([key,value])=>`${key}=${value}`).join('; '),...(token?{Authorization:`Bearer ${token}`}:{})},body:method==='GET'?undefined:JSON.stringify(body)});absorb(response);const data=[204,302].includes(response.status)?null:await response.json();assert.equal(response.status,status,`${path}: ${JSON.stringify(data)}`);return {data,response};
  }
- async function register(tab,role,name){return(await call('/register',tab,{body:{role,name,email:`${prefix}-${name}@example.com`,password:'password123'},status:role==='tutor'?202:201})).data;}
+ async function register(tab,role,name){return(await call('/register',tab,{body:{role,name,...(role==='tutor'?{city:'Минск',subjectIds:[1]}:{}),email:`${prefix}-${name}@example.com`,password:'password123'},status:role==='tutor'?202:201})).data;}
  try{
   const a=randomUUID(),b=randomUUID(),teacher=randomUUID();
   const sa=await register(a,'student','Alice'),sb=await register(b,'parent','Bob');assert.notEqual(sa.user.id,sb.user.id);

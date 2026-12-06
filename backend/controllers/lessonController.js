@@ -14,10 +14,12 @@ const ALLOWED_STATUSES = ['planned', 'done', 'cancelled'];
 
 exports.getAll = async (req, res, next) => {
   try {
-    const { tutorId, studentId, status, from, to, limit = 20, offset = 0 } = req.query;
+    const { tutorId, studentId, subjectId, withoutSubject, status, from, to, limit = 20, offset = 0 } = req.query;
 
     const where = {};
     if (tutorId)   where.tutorId   = parseInt(tutorId);
+    if (subjectId) where.subjectId = Number(subjectId);
+    if (withoutSubject === 'true') where.subjectId = null;
     if (studentId) where.id = { [require('sequelize').Op.in]: (await sequelize.models.LessonStudents.findAll({ where: { studentId: Number(studentId) }, attributes: ['lessonId'] })).map(row => row.lessonId) };
     if (status && ALLOWED_STATUSES.includes(status)) where.status = status;
     if (from || to) {

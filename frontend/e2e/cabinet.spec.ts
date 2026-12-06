@@ -55,6 +55,25 @@ function fixture(role:'student'|'tutor'|'parent',empty=false){
   });
  }};
 }
+test('booking group selection requests the subject before pagination and loads groups after the first page', async ({page}) => {
+ await fixture('tutor').install(page);
+ const requests:URL[]=[];
+ await page.route(url=>url.pathname==='/api/lessons',async route=>{
+  const url=new URL(route.request().url());requests.push(url);
+  const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||100);
+  const groups=Array.from({length:101},(_,index)=>({id:500+index,topic:`Выбор группы ${index+1}`,scheduledAt:'2026-11-27T12:00:00Z',durationMinutes:60,status:'planned',subject:{id:1,name:'Математика'},students:[],tutor:{id:11,name:'Тестовый пользователь'}}));
+  await route.fulfill({json:{total:groups.length,limit,offset,items:groups.slice(offset,offset+limit)}});
+ });
+ await page.goto('/bookings');await page.locator('[data-booking-id="31"]').getByRole('button',{name:'Принять заявку',exact:true}).click();
+ const dialog=page.getByRole('dialog');await chooseOption(dialog.getByRole('combobox',{name:'Как провести занятие',exact:true}),'existing');
+ await expect(dialog.getByRole('button',{name:'Показать ещё занятия',exact:true})).toBeVisible();
+ expect(requests[0].searchParams.get('subjectId')).toBe('1');
+ await dialog.getByRole('button',{name:'Показать ещё занятия',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'Показать ещё занятия',exact:true})).toHaveCount(0);
+ await chooseOption(dialog.getByLabel('Выберите занятие',{exact:true}),'600');
+ await expect(dialog.getByLabel('Выберите занятие',{exact:true})).toHaveAttribute('data-value','600');
+ expect(requests.some(url=>url.searchParams.get('offset')==='100')).toBe(true);
+});
 test('student sees live lesson, tutors and booking outcomes; calendar filters survive reload',async({page})=>{
  const data=fixture('student');await data.install(page);await page.goto('/dashboard');
  const next=page.getByRole('region',{name:'Следующее занятие',exact:true});await expect(next.getByText(/До начала:/)).toBeVisible();await expect(next.getByRole('link',{name:'Перейти к занятию'})).toHaveAttribute('href','/lessons/101');

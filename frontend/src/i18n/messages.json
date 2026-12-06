@@ -645,7 +645,15 @@
     "admin.total.registrations": "Регистрации за период",
     "admin.total.activeParticipants": "Участники за период",
     "admin.unknownSection": "Раздел не найден",
-    "admin.chooseSection": "Выберите раздел в меню администратора."
+    "admin.chooseSection": "Выберите раздел в меню администратора.",
+    "cab.moreLessons": "Показать ещё занятия",
+    "cab.completeTutorProfile": "Укажите город и предметы, чтобы ваш профиль появился в каталоге.",
+    "ai.status.needs_review": "Требуется проверка расшифровки",
+    "ai.speechLanguage": "Язык речи",
+    "ai.detectSpeech": "Определить автоматически",
+    "ai.transcriptReview": "Распознавание может содержать ошибки. Проверьте текст по аудио; саммари не сформировано. Можно уточнить язык и повторить обработку.",
+    "ai.emptySummary": "Из расшифровки не удалось выделить надёжные итоги. Аудио и текст сохранены; проверьте запись и попробуйте повторить обработку.",
+    "ai.belarusianReview": "Белорусская речь пока распознаётся нестабильно и требует проверки по аудио."
   },
   "en": {
     "Учиться вместе проще": "Learning is easier together",
@@ -1293,7 +1301,15 @@
     "admin.total.registrations": "Registrations in period",
     "admin.total.activeParticipants": "Participants in period",
     "admin.unknownSection": "Section not found",
-    "admin.chooseSection": "Choose a section in the administrator menu."
+    "admin.chooseSection": "Choose a section in the administrator menu.",
+    "cab.moreLessons": "Show more lessons",
+    "cab.completeTutorProfile": "Choose your city and subjects to appear in the tutor catalog.",
+    "ai.status.needs_review": "Transcript needs review",
+    "ai.speechLanguage": "Spoken language",
+    "ai.detectSpeech": "Detect automatically",
+    "ai.transcriptReview": "Speech recognition may contain errors. Check the text against the audio; no summary was generated. You can select the spoken language and retry.",
+    "ai.emptySummary": "No reliable lesson outcomes could be extracted. The audio and text are saved; review the recording and try processing again.",
+    "ai.belarusianReview": "Belarusian speech recognition is not yet reliable and needs checking against the audio."
   },
   "be": {
     "Учиться вместе проще": "Вучыцца разам прасцей",
@@ -1941,6 +1957,14 @@
     "admin.total.registrations": "Рэгістрацыі за перыяд",
     "admin.total.activeParticipants": "Удзельнікі за перыяд",
     "admin.unknownSection": "Раздзел не знойдзены",
-    "admin.chooseSection": "Выберыце раздзел у меню адміністратара."
+    "admin.chooseSection": "Выберыце раздзел у меню адміністратара.",
+    "cab.moreLessons": "Паказаць яшчэ заняткі",
+    "cab.completeTutorProfile": "Укажыце горад і прадметы, каб ваш профіль з’явіўся ў каталогу.",
+    "ai.status.needs_review": "Патрэбна праверка расшыфроўкі",
+    "ai.speechLanguage": "Мова маўлення",
+    "ai.detectSpeech": "Вызначыць аўтаматычна",
+    "ai.transcriptReview": "Распазнаванне можа змяшчаць памылкі. Праверце тэкст паводле аўдыя; самары не сфарміравана. Можна ўдакладніць мову і паўтарыць апрацоўку.",
+    "ai.emptySummary": "Не ўдалося вылучыць надзейныя вынікі занятку. Аўдыя і тэкст захаваны; праверце запіс і паўтарыце апрацоўку.",
+    "ai.belarusianReview": "Беларускае маўленне пакуль распазнаецца нестабільна і патрабуе праверкі паводле аўдыя."
   }
 }

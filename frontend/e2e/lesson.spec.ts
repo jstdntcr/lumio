@@ -51,3 +51,19 @@ test('assistant explains Groq network denial, shows partial progress and retries
  await page.getByText('Расшифровка с временными метками',{exact:true}).click();await expect(page.getByText('Разобрали дроби.',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:'Повторить обработку',exact:true}).click();await expect(page.getByText('Расшифровка и саммари…',{exact:true})).toBeVisible();expect(retries).toBe(1);await expect(page.getByText('Расшифровано фрагментов: 1 из 3',{exact:true})).toBeVisible();
 });
+test('unreliable transcript stays visible for review and tutor can retry with an explicit speech language', async ({page}) => {
+ await fixture('tutor').install(page);
+ const record={sessionId:'a6ea3d5d-4c96-45bd-a2ea-f70221652ac0',status:'needs_review',error:'AI_TRANSCRIPT_REVIEW_REQUIRED',qualityWarnings:['unsupported_language'],speechLanguage:'auto',progress:{transcribed:1,total:1},locale:'be',incomplete:false,audioExpired:false,expiresAt:'2027-01-01T00:00:00Z',createdAt:'2026-12-01T00:00:00Z',chunks:[{index:0,offset:0,duration:20}],segments:[{start:0,end:3,text:'Są namy',speaker:null,uncertain:true}],summary:null};
+ let retry:unknown;
+ await page.route('**/api/lessons/42/assistant**',route=>{
+  if(route.request().method()==='POST'){retry=route.request().postDataJSON();record.status='processing';return route.fulfill({status:204});}
+  return route.fulfill({json:{configured:true,recording:record}});
+ });
+ await page.goto('/lessons/42');
+ await expect(page.getByText('Требуется проверка расшифровки',{exact:true})).toBeVisible();
+ await expect(page.getByRole('alert').filter({hasText:'саммари не сформировано'})).toBeVisible();
+ await page.getByText('Расшифровка с временными метками',{exact:true}).click();await expect(page.getByText(/Są namy/)).toBeVisible();
+ await page.getByRole('combobox',{name:'Язык речи',exact:true}).click();await page.getByRole('option',{name:'Беларуская',exact:true}).click();
+ await page.getByRole('button',{name:'Повторить обработку',exact:true}).click();await expect(page.getByText('Расшифровка и саммари…',{exact:true})).toBeVisible();
+ expect(retry).toEqual({speechLanguage:'be'});
+});

@@ -4,6 +4,7 @@ const {Tutor,Student,Subject,Lesson,Booking,sequelize}=require('../models');
 const {fail}=require('../services/auth');
 const lessonInclude=[{model:Tutor,as:'tutor',attributes:['id','name','photoUrl']},{model:Student,as:'students',attributes:['id','name'],through:{attributes:[]}},{model:Subject,as:'subject',attributes:['id','name','iconName']}];
 function range(query,name,days){
+  if(!require('../services/input').timestamp(query[`${name}From`])||!require('../services/input').timestamp(query[`${name}To`]))throw fail(`Invalid ${name} range`,400);
   const from=new Date(query[`${name}From`]),to=new Date(query[`${name}To`]);
   if(!Number.isFinite(+from)||!Number.isFinite(+to)||+to<=+from||+to-+from>days*86400000)throw fail(`Invalid ${name} range`,400);
   return {[Op.gte]:from,[Op.lt]:to};

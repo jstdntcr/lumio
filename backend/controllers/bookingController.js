@@ -84,6 +84,7 @@ exports.updateStatus = async (req, res, next) => {
           if (typeof topic !== 'string' || !topic.trim() || !scheduledAt) {
             throw Object.assign(new Error('topic and scheduledAt are required to accept a booking'), { status: 400 });
           }
+          if (Date.parse(scheduledAt) <= Date.now()) throw Object.assign(new Error('Choose a future lesson time'), { status: 400 });
           const lesson = await Lesson.create({ tutorId: booking.tutorId,
             subjectId: booking.subjectId, topic: topic.trim(), scheduledAt, durationMinutes }, { transaction });
           await lesson.addStudent(booking.studentId, { transaction });

@@ -19,6 +19,7 @@ function errorHandler(err, _req, res, _next) {
   if (['MongoNetworkError', 'MongoServerSelectionError', 'MongoNotConnectedError', 'MongoTopologyClosedError'].includes(err.name)) return res.status(503).json({ error: 'Document storage unavailable' });
 
   if (err.name === 'SequelizeForeignKeyConstraintError') return res.status(400).json({ error: 'Referenced record does not exist or is still in use' });
+  if (['22001', '22003', '22007', '22008', '22P02'].includes(err.original?.code)) return res.status(400).json({ error: 'Invalid field value or range' });
 
   if (status >= 500 && process.env.NODE_ENV !== 'production') {
     console.error(err);

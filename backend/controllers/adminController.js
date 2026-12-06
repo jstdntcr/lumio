@@ -27,7 +27,7 @@ exports.lessons=run(async(req,res)=>{
  const {search,limit,offset}=admin.query(req.query,['status','subjectId','tutorId','from','to']),where={};
  if(req.query.status){if(!['planned','done','cancelled'].includes(req.query.status))throw admin.problem('ADMIN_INVALID_INPUT');where.status=req.query.status;}
  for(const key of ['subjectId','tutorId'])if(req.query[key])where[key]=admin.id(req.query[key]);
- for(const key of ['from','to'])if(req.query[key]){if(!/^\d{4}-\d{2}-\d{2}T/.test(req.query[key])||!Number.isFinite(Date.parse(req.query[key])))throw admin.problem('ADMIN_INVALID_INPUT');where.scheduledAt={...where.scheduledAt,[key==='from'?Op.gte:Op.lt]:new Date(req.query[key])};}
+ for(const key of ['from','to'])if(req.query[key]){if(!require('../services/input').timestamp(req.query[key]))throw admin.problem('ADMIN_INVALID_INPUT');where.scheduledAt={...where.scheduledAt,[key==='from'?Op.gte:Op.lt]:new Date(req.query[key])};}
  if(req.query.from&&req.query.to&&Date.parse(req.query.from)>=Date.parse(req.query.to))throw admin.problem('ADMIN_INVALID_INPUT');
  if(search){
   const match={name:{[Op.iLike]:admin.pattern(search)}};

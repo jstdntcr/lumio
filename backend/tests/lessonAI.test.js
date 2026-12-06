@@ -57,3 +57,13 @@ test('Groq failures distinguish network denial, account/model permissions, inval
  await assert.rejects(offline.transcribe(Buffer.from('audio'),{duration:10}),{code:'AI_NETWORK_ERROR',retryable:true});
  const malformed=createClient({fetchImpl:async()=>new Response('not json')});await assert.rejects(malformed.transcribe(Buffer.from('audio'),{duration:10}),{code:'AI_INVALID_RESPONSE'});
 });
+test('Speech quality flags unsupported detection, language mismatch and Belarusian without inventing trusted text', async () => {
+ for (const [detected, language, warning] of [['polish', undefined, 'unsupported_language'], ['english', 'ru', 'language_mismatch'], ['belarusian', 'be', 'belarusian_review']]) {
+  const client = createClient({ fetchImpl: async () => response({ text: 'Example', language: detected, segments: [{ text: 'Example', start: 0, end: 1, avg_logprob: -0.1 }] }) });
+  const result = await client.transcribe(Buffer.from('audio'), { duration: 10, language });
+  assert(result.qualityWarnings.includes(warning)); assert.equal(result.segments[0].uncertain, warning !== 'belarusian_review');
+ }
+ const client = createClient({ fetchImpl: async () => response({ text: 'Hello', language: 'english', segments: [{ text: 'Hello', start: 0, end: 1, avg_logprob: -0.1 }] }) });
+ const result = await client.transcribe(Buffer.from('audio'), { duration: 10 });
+ assert.deepEqual(result.qualityWarnings, []); assert.equal(result.detectedLanguage, 'en'); assert.equal(result.segments[0].uncertain, false);
+});
