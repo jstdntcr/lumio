@@ -4,8 +4,15 @@ const nodemailer = require('nodemailer');
 const { Op } = require('sequelize');
 const { EmailOutbox, User, sequelize } = require('../models');
 const notifications = require('./notifications');
+const renderMail = require('./mailTemplate');
+const verification = require('./emailVerification');
+const supportEmail = 'max.kozlovsky.it@gmail.com';
 const labels = {
   ru: {
+    email_verification: 'Подтвердите адрес электронной почты',
+    verification_prompt:
+      'Откройте Lumio и введите пароль, указанный при регистрации. Ссылка действует 24 часа.',
+    confirmEmail: 'Подтвердить почту',
     booking_requested: 'Новая заявка на занятие',
     booking_resolved: 'Решение по заявке',
     lesson_changed: 'Изменение занятия',
@@ -27,6 +34,10 @@ const labels = {
       'Это служебное уведомление Lumio. Если действие вам неизвестно, свяжитесь с владельцем проекта.',
   },
   en: {
+    email_verification: 'Confirm your email address',
+    verification_prompt:
+      'Open Lumio and enter the password you chose during registration. The link expires in 24 hours.',
+    confirmEmail: 'Confirm email',
     booking_requested: 'New lesson request',
     booking_resolved: 'Lesson request decision',
     lesson_changed: 'Lesson update',
@@ -48,6 +59,10 @@ const labels = {
       'This is a Lumio service notification. If you did not expect this change, contact the project owner.',
   },
   be: {
+    email_verification: 'Пацвердзіце адрас электроннай пошты',
+    verification_prompt:
+      'Адкрыйце Lumio і ўвядзіце пароль, пазначаны пры рэгістрацыі. Спасылка дзейнічае 24 гадзіны.',
+    confirmEmail: 'Пацвердзіць пошту',
     booking_requested: 'Новая заяўка на занятак',
     booking_resolved: 'Рашэнне па заяўцы',
     lesson_changed: 'Змяненне занятку',
@@ -102,22 +117,37 @@ function message(job, user, context) {
         timeZone: zone,
       }).format(new Date(context.date)) + ` (${zone})`
     : '';
+  const title = text[job.kind] || text.account_changed;
+  const action = text[context.action];
+  const open = job.kind === verification.mode ? text.confirmEmail : text.open;
   return {
     from: process.env.SMTP_FROM || `Lumio <${process.env.SMTP_USER}>`,
     to: user.email,
-    subject: `Lumio — ${text[job.kind] || text.account_changed}`,
+    subject: `Lumio — ${title}`,
     text: [
       user.name,
       text[job.kind],
-      text[context.action],
+      action,
       context.topic,
       date,
-      `${text.open}: ${url.href}`,
+      `${open}: ${url.href}`,
       text.footer,
-      'max.kozlovsky.it@gmail.com',
+      supportEmail,
     ]
       .filter(Boolean)
       .join('\n\n'),
+    html: renderMail({
+      locale,
+      title,
+      name: user.name,
+      action,
+      topic: context.topic,
+      date,
+      url: url.href,
+      open,
+      footer: text.footer,
+      supportEmail,
+    }),
     messageId: `<lumio-notification-${job.id}@${(process.env.SMTP_USER || '').split('@')[1] || 'lumio.local'}>`,
     headers: { 'Auto-Submitted': 'auto-generated' },
   };
@@ -151,13 +181,18 @@ async function deliverOne(transport) {
   });
   if (!job) return false;
   try {
-    const user = await User.findByPk(job.recipientId);
-    const context = await notifications.deliveryContext(job, user);
-    if (!context) {
+    let delivery;
+    if (job.kind === verification.mode) delivery = await verification.delivery(job);
+    else {
+      const user = await User.findByPk(job.recipientId);
+      const context = await notifications.deliveryContext(job, user);
+      if (context) delivery = { user, context };
+    }
+    if (!delivery) {
       await job.update({ status: 'skipped', lastError: null });
       return true;
     }
-    const receipt = await transport.sendMail(message(job, user, context));
+    const receipt = await transport.sendMail(message(job, delivery.user, delivery.context));
     if (!receipt.accepted?.length)
       throw Object.assign(new Error('Recipient rejected'), { code: 'EENVELOPE' });
     await job.update({ status: 'sent', sentAt: new Date(), lastError: null });
@@ -202,6 +237,7 @@ function start() {
 }
 
 async function prune() {
+  await verification.prune();
   await EmailOutbox.destroy({
     where: {
       status: { [Op.in]: ['sent', 'skipped'] },

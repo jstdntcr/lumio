@@ -94,6 +94,8 @@ app.patch(
 
 app.use('/api', require('./routes/documentRoutes'));
 
+app.use('/api', require('./routes/lessonWorkspaceRoutes'));
+
 app.use('/api', require('./routes/recordingRoutes'));
 
 app.use('/api/materials', require('./routes/uploadRoutes'));

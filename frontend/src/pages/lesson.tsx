@@ -13,27 +13,69 @@ import { VideoPanel } from '@/features/lesson-room/video-panel';
 import { ChatPanel } from '@/features/lesson-room/chat-panel';
 import { LessonMaterials } from '@/features/lesson-room/materials-panel';
 import { AssistantPanel } from '@/features/lesson-room/assistant-panel';
+import { BoardPanel } from '@/features/lesson-room/board-panel';
+import { HomeworkPanel } from '@/features/lesson-room/homework-panel';
+import { QuizPanel } from '@/features/lesson-room/quiz-panel';
 import { statusLabels } from '@/features/cabinet/lesson-card';
 
 function RoomView({ lesson, user }: { lesson: Lesson; user: User }) {
   const { t } = useTranslation();
   const { client, state } = useLessonRoom(lesson.id);
+  const participant = user.role === 'tutor' || user.role === 'student';
 
   if (state.connection === 'forbidden')
     return <ErrorState message={t('room.accessRevoked')} retry={() => window.location.reload()} />;
 
   return (
     <>
+      {participant && (
+        <nav aria-label={t('lesson.tools')} className="flex flex-wrap gap-2">
+          {(
+            [
+              ['board', 'board.title'],
+              ['homework', 'hw.title'],
+              ['quizzes', 'quiz.title'],
+            ] as const
+          ).map(([id, label]) => (
+            <a
+              key={id}
+              href={`#lesson-${id}`}
+              className="inline-flex min-h-11 items-center rounded-md border border-control bg-card px-3 text-sm font-semibold hover:bg-muted"
+            >
+              {t(label)}
+            </a>
+          ))}
+        </nav>
+      )}
       <div className="lesson-room-grid">
-        <VideoPanel
-          client={client}
-          state={state}
-          role={user.role}
-          name={displayName(user)}
-          planned={lesson.status === 'planned'}
-        />
+        <div className="min-w-0 space-y-5">
+          <VideoPanel
+            client={client}
+            state={state}
+            role={user.role}
+            name={displayName(user)}
+            planned={lesson.status === 'planned'}
+          />
+          {participant && (
+            <BoardPanel
+              lessonId={lesson.id}
+              userId={user.id}
+              tutor={user.role === 'tutor'}
+              editable={
+                lesson.status === 'planned' &&
+                state.active &&
+                state.canPublish &&
+                !state.requesting &&
+                state.connection === 'connected'
+              }
+              planned={lesson.status === 'planned'}
+            />
+          )}
+        </div>
         <ChatPanel lessonId={lesson.id} user={user} state={state} />
       </div>
+      {participant && <HomeworkPanel lesson={lesson} user={user} />}
+      {participant && <QuizPanel lesson={lesson} user={user} />}
       <AssistantPanel lesson={lesson} user={user} client={client} state={state} />
       <LessonMaterials lesson={lesson} user={user} />
       <Card className="grid gap-5 md:grid-cols-2">

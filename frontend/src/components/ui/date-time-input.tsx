@@ -121,7 +121,7 @@ export function DateTimeInput({
   ].sort();
   return (
     <div id={id} role="group" aria-label={t('booking.when')} className="space-y-2">
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
         <div className="field">
           <label className="label" htmlFor={`${id}-date`}>
             {t('booking.date')}

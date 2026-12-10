@@ -152,7 +152,11 @@ export const resources = {
 };
 
 export async function downloadMaterial(material: Material) {
-  const { data } = await api.get<Blob>(`/materials/${material.id}/download`, {
+  await downloadFile(`/materials/${material.id}/download`, material.fileName || material.title);
+}
+
+export async function downloadFile(path: string, name: string) {
+  const { data } = await api.get<Blob>(path, {
     responseType: 'blob',
     timeout: 120000,
   });
@@ -160,7 +164,7 @@ export async function downloadMaterial(material: Material) {
   const link = document.createElement('a');
 
   link.href = url;
-  link.download = material.fileName || material.title;
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();

@@ -226,6 +226,10 @@ export interface AuthSession extends Session {
   returnTo?: string;
 }
 
+export interface PendingRegistration {
+  emailVerificationRequired: true;
+}
+
 export type AuthResult = AuthSession | MfaChallenge;
 
 export interface AuthConfig {

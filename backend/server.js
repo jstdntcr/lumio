@@ -67,7 +67,7 @@ async function start() {
     stage = 'http';
     server = createServer(app);
     realtime = require('./realtime').attach(server);
-    server.listen(process.env.PORT || 5000, () =>
+    server.listen({ port: Number(process.env.PORT || 5000), host: process.env.BIND_HOST }, () =>
       console.log('Lumio server started; PostgreSQL, MongoDB and Socket.IO connected')
     );
     server.on('error', (error) => {

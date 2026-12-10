@@ -145,6 +145,15 @@ test('booking date and time are separate; extreme or distant dates cannot be sub
   const dialog = page.getByRole('dialog');
   const date = dialog.getByLabel('Дата занятия', { exact: true });
   const time = dialog.getByLabel('Время начала', { exact: true });
+  const expectAligned = async () => {
+    await expect
+      .poll(async () => {
+        const [dateBox, timeBox] = await Promise.all([date.boundingBox(), time.boundingBox()]);
+        return dateBox && timeBox ? Math.abs(dateBox.y - timeBox.y) : Infinity;
+      })
+      .toBeLessThan(1);
+  };
+
   await dialog.getByRole('button', { name: 'Открыть календарь' }).click();
   const calendar = page.getByRole('dialog', { name: 'Открыть календарь', exact: true });
   await expect(calendar).toBeVisible();
@@ -159,12 +168,22 @@ test('booking date and time are separate; extreme or distant dates cannot be sub
   await dialog.getByLabel('Ваша цель или вопрос преподавателю').fill('Изучить тему');
   await dialog.getByRole('button', { name: 'Отправить заявку' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Некоторые поля');
+  await expect(date).toHaveAttribute('aria-invalid', 'true');
+  await expect(time).not.toHaveAttribute('aria-invalid', 'true');
+  await expectAligned();
   expect(writes).toHaveLength(0);
   await date.fill(new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10));
   await dialog.getByRole('button', { name: 'Отправить заявку' }).click();
   expect(writes).toHaveLength(0);
   const next = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   await date.fill(next);
+  await time.fill('25:61');
+  await dialog.getByRole('button', { name: 'Отправить заявку' }).click();
+  await expect(time).toHaveAttribute('aria-invalid', 'true');
+  await expect(date).not.toHaveAttribute('aria-invalid', 'true');
+  await expectAligned();
+  expect(writes).toHaveLength(0);
+
   await time.fill('14:22');
   expect(
     (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())

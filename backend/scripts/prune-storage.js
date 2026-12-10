@@ -5,25 +5,22 @@ require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const files = require('../storage/files');
-const { Material, sequelize } = require('../models');
+const { Material, HomeworkSubmission, sequelize } = require('../models');
 
 async function prune() {
   await files.init();
 
-  const keys = new Set(
-    (
-      await Material.scope('withStorage').findAll({
-        attributes: ['storageKey'],
-      })
-    )
-      .map((m) => m.storageKey)
-      .filter(Boolean)
-  );
+  const [materials, submissions] = await Promise.all([
+    Material.scope('withStorage').findAll({ attributes: ['storageKey'] }),
+    HomeworkSubmission.findAll({ attributes: ['storageKey'] }),
+  ]);
+  const keys = new Set([...materials, ...submissions].map((record) => record.storageKey));
   let removed = 0;
 
   for (const directory of [files.root(), files.staging()]) {
     for (const name of await fs.readdir(directory)) {
-      if (!/^[a-f\d-]{36}\.(pdf|docx|pptx|zip|tmp)$/.test(name) || keys.has(name)) continue;
+      if (!/^[a-f\d-]{36}\.(pdf|docx|pptx|zip|jpg|jpeg|png|webp|tmp)$/.test(name) || keys.has(name))
+        continue;
 
       const filename = path.join(directory, name);
       const stat = await fs.lstat(filename);

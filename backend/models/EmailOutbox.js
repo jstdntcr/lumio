@@ -2,7 +2,8 @@
 
 module.exports = (sequelize, D) =>
   sequelize.define('EmailOutbox', {
-    recipientId: { type: D.INTEGER, allowNull: false },
+    recipientId: D.INTEGER,
+    pendingRegistrationId: D.UUID,
     eventKey: { type: D.STRING, allowNull: false },
     kind: { type: D.STRING(64), allowNull: false },
     payload: { type: D.JSONB, allowNull: false },

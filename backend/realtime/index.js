@@ -105,7 +105,7 @@ exports.attach = (httpServer) => {
     return user;
   }
 
-  async function deliver(lessonId, type, data, exclude, mediaOnly = false) {
+  async function deliver(lessonId, type, data, exclude, mediaOnly = false, recipient) {
     const targets = [...(io.sockets.adapter.rooms.get(room(lessonId)) || [])];
 
     await Promise.all(
@@ -120,6 +120,7 @@ exports.attach = (httpServer) => {
           const user = await allowed(socket, lessonId, false, mediaOnly);
 
           if (mediaOnly && !['tutor', 'student'].includes(user.role)) return;
+          if (recipient && !recipient(user)) return;
 
           if (socket.connected && socket.data.lessons.has(lessonId)) socket.emit(type, data);
         } catch {
@@ -166,6 +167,23 @@ exports.attach = (httpServer) => {
     ),
     ...['lesson:updated', 'lesson:materials-updated'].map((type) =>
       events.subscribe(type, (data) => track(deliver(data.lessonId, type, data)))
+    ),
+    ...['lesson:board-updated', 'lesson:homework-updated', 'lesson:quizzes-updated'].map((type) =>
+      events.subscribe(type, ({ lessonId, studentUserId }) =>
+        track(
+          deliver(
+            lessonId,
+            type,
+            { lessonId },
+            undefined,
+            false,
+            (user) =>
+              user.role === 'tutor' ||
+              (user.role === 'student' &&
+                (studentUserId === undefined || studentUserId === user.id))
+          )
+        )
+      )
     ),
     ...['booking:requested', 'booking:updated'].map((type) =>
       events.subscribe(type, (data) => track(notify(type, data)))

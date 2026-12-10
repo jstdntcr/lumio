@@ -23,6 +23,8 @@ router.use(require('../services/cookies').context);
 
 router.post('/register', origin, limit, c.register);
 
+router.post('/register/confirm', origin, limit, c.confirmRegistration);
+
 router.post('/login', origin, limit, c.login);
 
 router.post('/refresh', origin, c.refresh);

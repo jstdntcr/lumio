@@ -1,5 +1,5 @@
 import axios, { CanceledError } from 'axios';
-import type { Session, AuthResult, Registration } from '@/api/types';
+import type { Session, AuthResult, Registration, PendingRegistration } from '@/api/types';
 import { authTransport } from '@/api/transport';
 import { queryClient } from '@/lib/query-client';
 import { useSession } from './store';
@@ -59,7 +59,11 @@ export async function bootstrapSession() {
   }
 }
 
-async function authAction(path: string, body: unknown, preserveChallenge = false) {
+async function authAction<T extends AuthResult | PendingRegistration = AuthResult>(
+  path: string,
+  body: unknown,
+  preserveChallenge = false
+) {
   if (useSession.getState().authAction)
     throw new CanceledError('Authentication action in progress');
 
@@ -75,9 +79,11 @@ async function authAction(path: string, body: unknown, preserveChallenge = false
   await refreshPromise?.catch(() => {});
 
   try {
-    const { data } = await authTransport.post<AuthResult>(path, body);
+    const { data } = await authTransport.post<T>(path, body);
 
     if (useSession.getState().epoch !== epoch) throw new CanceledError('Session changed');
+
+    if ('emailVerificationRequired' in data) return data;
 
     if ('mfaRequired' in data)
       useSession.setState({
@@ -114,7 +120,11 @@ async function authAction(path: string, body: unknown, preserveChallenge = false
 export const login = (email: string, password: string) =>
   authAction('/auth/login', { email, password });
 
-export const register = (body: Registration) => authAction('/auth/register', body);
+export const register = (body: Registration) =>
+  authAction<AuthResult | PendingRegistration>('/auth/register', body);
+
+export const confirmRegistration = (token: string, password: string) =>
+  authAction('/auth/register/confirm', { token, password });
 
 export const verifyMfa = (challengeToken: string, code: string, recovery = false) =>
   authAction(recovery ? '/auth/mfa/recover' : '/auth/mfa/verify', { challengeToken, code }, true);

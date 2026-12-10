@@ -1,0 +1,33 @@
+services:
+  postgres:
+    ports: !reset []
+  mongo:
+    ports: !reset []
+  migrate:
+    command: ['sh', '-ec', 'npm run db:migrate && node scripts/seed-subjects.js']
+  backend:
+    environment:
+      CLIENT_URL: https://${LUMIO_DOMAIN:?Set LUMIO_DOMAIN}
+      COOKIE_SECURE: 'true'
+      GOOGLE_CALLBACK_URL: https://${LUMIO_DOMAIN:?Set LUMIO_DOMAIN}/api/auth/google/callback
+  frontend:
+    ports: !reset []
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      LUMIO_DOMAIN: ${LUMIO_DOMAIN:?Set LUMIO_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    depends_on:
+      frontend: { condition: service_healthy }
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

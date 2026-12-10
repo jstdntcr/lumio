@@ -1,6 +1,7 @@
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, MediaState, RoomPeer, RtcConfig, User } from '@/api/types';
 import { resources } from '@/api/resources';
+import { workspaceKey } from '@/api/lesson-workspace';
 import { queryClient } from '@/lib/query-client';
 import { MediaPeer, type PeerSnapshot, type Signal } from './peer';
 
@@ -194,6 +195,9 @@ export class LessonRoomClient {
         revision: this.state.revision + 1,
       });
 
+      for (const panel of ['homework', 'quizzes', 'board'] as const)
+        void queryClient.invalidateQueries({ queryKey: workspaceKey(this.lessonId, panel) });
+
       for (const info of result.peers) this.ensure(info);
 
       this.joining = false;
@@ -322,6 +326,10 @@ export class LessonRoomClient {
           queryKey: ['private', 'materials', 'lesson', this.lessonId],
         });
     };
+    const workspace = (panel: 'homework' | 'quizzes' | 'board') => (data: { lessonId: number }) => {
+      if (data.lessonId === this.lessonId)
+        void queryClient.invalidateQueries({ queryKey: workspaceKey(this.lessonId, panel) });
+    };
     const handlers: { [event: string]: (...args: any[]) => void } = {
       connect,
       disconnect,
@@ -336,6 +344,9 @@ export class LessonRoomClient {
       'lesson:access-revoked': revoked,
       'lesson:updated': updated,
       'lesson:materials-updated': materials,
+      'lesson:homework-updated': workspace('homework'),
+      'lesson:quizzes-updated': workspace('quizzes'),
+      'lesson:board-updated': workspace('board'),
     };
 
     for (const [event, handler] of Object.entries(handlers)) socket.on(event, handler);

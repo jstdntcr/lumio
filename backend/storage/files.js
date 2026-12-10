@@ -8,7 +8,7 @@ const { fail } = require('../services/auth');
 const root = () => path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '../uploads'));
 const staging = () => path.join(root(), '.staging');
 const keyPath = (key) => {
-  if (typeof key !== 'string' || !/^[a-f\d-]{36}\.(pdf|docx|pptx|zip)$/.test(key))
+  if (typeof key !== 'string' || !/^[a-f\d-]{36}\.(pdf|docx|pptx|zip|jpg|jpeg|png|webp)$/.test(key))
     throw fail('Invalid storage key', 500);
 
   return path.join(root(), key);
@@ -26,7 +26,7 @@ async function remove(key) {
   }
 }
 
-async function inspect(file) {
+function originalName(file) {
   let original = file.originalname;
 
   if ([...original].every((c) => c.charCodeAt(0) <= 255)) {
@@ -35,11 +35,15 @@ async function inspect(file) {
     } catch {}
   }
 
-  const name = original
+  return original
     .split(/[\\/]/)
     .pop()
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim();
+}
+
+async function inspect(file) {
+  const name = originalName(file);
   const extension = path.extname(name).toLowerCase();
   const mime = {
     '.pdf': 'application/pdf',
@@ -107,4 +111,4 @@ async function inspect(file) {
   return { name, extension, mime };
 }
 
-module.exports = { root, staging, keyPath, init, remove, inspect };
+module.exports = { root, staging, keyPath, init, remove, inspect, originalName };

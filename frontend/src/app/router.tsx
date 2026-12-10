@@ -30,6 +30,7 @@ const NotFound = lazy(() => import('@/pages/not-found'));
 const Forbidden = lazy(() => import('@/pages/forbidden'));
 const Bookings = lazy(() => import('@/pages/bookings'));
 const Register = lazy(() => import('@/pages/register'));
+const VerifyEmail = lazy(() => import('@/pages/verify-email'));
 const AuthCallback = lazy(() => import('@/pages/auth-callback'));
 const UiPreview = import.meta.env.DEV ? lazy(() => import('@/pages/ui-preview')) : () => null;
 
@@ -143,6 +144,7 @@ export function AppRouter() {
             <Route index element={<LandingRoute />} />
             <Route path="login" element={page(Login)} />
             <Route path="register" element={page(Register)} />
+            <Route path="auth/verify-email" element={page(VerifyEmail)} />
             <Route path="auth/callback" element={page(AuthCallback)} />
             <Route path="tutors" element={page(Tutors)} />
             <Route path="help" element={page(Help)} />

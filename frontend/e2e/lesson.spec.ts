@@ -65,6 +65,13 @@ function fixture(role = 'student', forbidden = false) {
           if (path === '/api/lessons/42')
             return forbidden ? json({ error: 'Forbidden' }, 403) : json(lesson);
 
+          if (
+            ['board', 'homework', 'quizzes'].some(
+              (section) => path === `/api/lessons/42/${section}`
+            )
+          )
+            return json([]);
+
           if (path === '/api/lessons/42/assistant')
             return json({ configured: false, recording: null });
 

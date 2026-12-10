@@ -148,35 +148,28 @@ export function LessonEditor({
                 ]}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="field">
-                <p className="label">{t('booking.when')}</p>
-                <DateTimeInput
-                  id="lesson-time"
-
-                  required
-                  value={when}
-                  onChange={setWhen}
-                  disabled={mutation.isPending}
-                />
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="lesson-duration">
-                  {t('cab.duration')}
-                </label>
-                <Input
-                  id="lesson-duration"
-                  type="number"
-                  min="15"
-                  max="1440"
-                  required
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  disabled={mutation.isPending}
-                />
-              </div>
+            <DateTimeInput
+              id="lesson-time"
+              required
+              value={when}
+              onChange={setWhen}
+              disabled={mutation.isPending}
+            />
+            <div className="field max-w-48">
+              <label className="label" htmlFor="lesson-duration">
+                {t('cab.duration')}
+              </label>
+              <Input
+                id="lesson-duration"
+                type="number"
+                min="15"
+                max="1440"
+                required
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                disabled={mutation.isPending}
+              />
             </div>
-            <p className="text-sm text-muted-foreground">{t('booking.localTime')}</p>
             <fieldset>
               <legend className="mb-2 font-semibold">{t('cab.participants')}</legend>
               <div className="max-h-48 space-y-2 overflow-y-auto">

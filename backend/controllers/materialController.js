@@ -268,59 +268,13 @@ exports.remove = async (req, res, next) => {
   }
 };
 
-exports.download = async (req, res, next) => {
-  let handle;
+exports.download = require('../middleware/asyncHandler')(async (req, res) => {
+  const material = await Material.scope('withStorage').findByPk(req.params.id);
 
-  try {
-    const material = await Material.scope('withStorage').findByPk(req.params.id);
+  if (!material) throw fail('Material not found', 404);
 
-    if (!material) throw fail('Material not found', 404);
+  if (!material.storageKey)
+    throw fail('No uploaded file; external links and legacy metadata are not served here', 404);
 
-    if (!material.storageKey)
-      throw fail('No uploaded file; external links and legacy metadata are not served here', 404);
-
-    const fs = require('node:fs/promises');
-    const { constants } = require('node:fs');
-
-    try {
-      handle = await fs.open(
-        files.keyPath(material.storageKey),
-        constants.O_RDONLY | constants.O_NOFOLLOW
-      );
-    } catch (e) {
-      if (['ENOENT', 'ELOOP'].includes(e.code)) throw fail('File not found', 404);
-
-      throw e;
-    }
-
-    const stat = await handle.stat();
-
-    if (!stat.isFile()) throw fail('File not found', 404);
-
-    res.attachment(material.fileName);
-    res.set({
-      'Content-Type': material.mimeType,
-      'Content-Length': String(stat.size),
-      'Cache-Control': 'private, no-store',
-      'Content-Security-Policy': 'sandbox',
-    });
-
-    if (req.method === 'HEAD') {
-      await handle.close();
-      handle = null;
-
-      return res.end();
-    }
-
-    const stream = handle.createReadStream();
-
-    handle = null; // stream owns and closes the descriptor, including aborted downloads.
-    require('node:stream').pipeline(stream, res, (error) => {
-      if (error && !req.destroyed) next(error);
-    });
-  } catch (error) {
-    if (handle) await handle.close();
-
-    next(error);
-  }
-};
+  await require('../storage/download')(req, res, material);
+});

@@ -1,6 +1,6 @@
 import { Textarea } from '@/components/ui/textarea';
 import { Form } from '@/components/ui/form';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,13 @@ export default function RegisterPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [validation, setValidation] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [resendAt, setResendAt] = useState(0);
+  useEffect(() => {
+    if (!resendAt) return;
+    const timer = window.setTimeout(() => setResendAt(0), Math.max(0, resendAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [resendAt]);
   const subjects = useQuery({
     queryKey: ['public', 'subjects'],
     queryFn: ({ signal }) => resources.subjects(signal),
@@ -104,7 +111,10 @@ export default function RegisterPage() {
             : {}),
       });
 
-      if (!('mfaRequired' in result)) navigate(destination, { replace: true });
+      if ('emailVerificationRequired' in result) {
+        setSentTo(email.trim());
+        setResendAt(Date.now() + 60000);
+      } else if (!('mfaRequired' in result)) navigate(destination, { replace: true });
     } catch (error) {
       setError(error);
     } finally {
@@ -119,6 +129,38 @@ export default function RegisterPage() {
           <SavedRecovery destination={destination} />
         ) : mfaChallenge ? (
           <MfaFlow destination={destination} />
+        ) : sentTo ? (
+          <>
+            <PageHeader
+              title={t('auth.checkEmail')}
+              description={t('auth.verificationSent', { email: sentTo })}
+            />
+            <Form onSubmit={submit} className="space-y-4" aria-busy={pending}>
+              <p className="text-sm text-muted-foreground" role="status">
+                {t('auth.verificationMailHelp')}
+              </p>
+              {!!error && (
+                <p role="alert" className="text-destructive">
+                  {authError(error, 'register')}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={pending || !!resendAt}>
+                  {t('auth.resendVerification')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    setSentTo('');
+                    setError(null);
+                  }}
+                >
+                  {t('auth.changeVerificationEmail')}
+                </Button>
+              </div>
+            </Form>
+          </>
         ) : (
           <>
             <PageHeader

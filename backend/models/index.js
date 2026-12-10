@@ -15,6 +15,13 @@ const Lesson = require('./Lesson')(sequelize, DataTypes);
 const Booking = require('./Booking')(sequelize, DataTypes);
 const Material = require('./Material')(sequelize, DataTypes);
 const EmailOutbox = require('./EmailOutbox')(sequelize, DataTypes);
+const PendingRegistration = require('./PendingRegistration')(sequelize, DataTypes);
+const HomeworkSubmission = require('./HomeworkSubmission')(sequelize, DataTypes);
+const LessonBoardItem = require('./LessonBoardItem')(sequelize, DataTypes);
+const LessonQuiz = require('./LessonQuiz')(sequelize, DataTypes);
+const QuizAttempt = require('./QuizAttempt')(sequelize, DataTypes);
+QuizAttempt.belongsTo(User, { foreignKey: 'studentUserId', as: 'student' });
+HomeworkSubmission.belongsTo(User, { foreignKey: 'studentUserId', as: 'student' });
 Material.belongsTo(User, { foreignKey: 'uploadedBy', as: 'uploader' });
 
 // User ↔ Tutor / Student
@@ -166,4 +173,9 @@ module.exports = {
   Booking,
   Material,
   EmailOutbox,
+  PendingRegistration,
+  HomeworkSubmission,
+  LessonBoardItem,
+  LessonQuiz,
+  QuizAttempt,
 };

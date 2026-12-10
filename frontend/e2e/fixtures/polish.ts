@@ -102,6 +102,7 @@ export async function install(page: Page, role?: Role, locale = 'ru') {
       if (path === '/api/lessons/42') return json(lesson);
       if (path === '/api/lessons/42/assistant') return json({ configured: false, recording: null });
       if (path === '/api/lessons/42/messages') return json({ items: [], nextCursor: null });
+      if (/^\/api\/lessons\/42\/(board|homework|quizzes)$/.test(path)) return json([]);
       if (path === '/api/admin/stats')
         return json({
           range: { from: '2026-12-01', to: '2026-12-06', days: 7, timeZone: 'UTC' },
